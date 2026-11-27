@@ -74,6 +74,7 @@
 }
 
 .lorebook-sync-settings .ls-mini-label {
+    display: block;
     margin-top: 8px;
     font-size: 11px;
     opacity: 0.75;
@@ -188,4 +189,384 @@
 @keyframes ls-spin {
     from { transform: rotate(0deg); }
     to { transform: rotate(360deg); }
+}
+
+/* ---------------- Local vault ---------------- */
+
+.lorebook-sync-settings .ls-vault {
+    border: 1px solid rgba(180, 170, 255, 0.25);
+    background: linear-gradient(180deg, rgba(180, 170, 255, 0.07), rgba(255, 255, 255, 0.02));
+}
+
+.lorebook-sync-settings .ls-vault-note {
+    display: block;
+    font-size: 11px;
+    line-height: 1.45;
+    opacity: 0.75;
+    margin-bottom: 8px;
+}
+
+.lorebook-sync-settings .ls-vault-scope {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    margin-bottom: 4px;
+}
+
+.lorebook-sync-settings .ls-vault-hint {
+    font-size: 11px;
+    opacity: 0.6;
+    font-style: italic;
+}
+
+.lorebook-sync-settings .ls-vault-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.lorebook-sync-settings .ls-vault-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.lorebook-sync-settings .ls-vault-row-main {
+    flex: 1;
+    min-width: 0;
+}
+
+.lorebook-sync-settings .ls-vault-row-title {
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.lorebook-sync-settings .ls-vault-row-sub {
+    font-size: 10px;
+    opacity: 0.65;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lorebook-sync-settings .ls-vault-row-actions {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.lorebook-sync-settings .ls-vault-row-actions .menu_button {
+    min-width: 0;
+    padding: 2px 7px;
+    font-size: 11px;
+    line-height: 1.6;
+    white-space: nowrap;
+}
+
+.lorebook-sync-settings .ls-vault-report {
+    display: none;
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(180, 170, 255, 0.25);
+    font-size: 12px;
+}
+
+.lorebook-sync-settings .ls-vault-report.is-open {
+    display: block;
+}
+
+.lorebook-sync-settings .ls-vault-report-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+.lorebook-sync-settings .ls-vault-report-close {
+    cursor: pointer;
+    opacity: 0.6;
+    font-size: 12px;
+}
+
+.lorebook-sync-settings .ls-vault-report-close:hover {
+    opacity: 1;
+}
+
+.lorebook-sync-settings .ls-vault-diff-block {
+    margin-top: 6px;
+    padding-top: 5px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.lorebook-sync-settings .ls-vault-badge {
+    display: inline-block;
+    padding: 0 5px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-family: monospace;
+    line-height: 1.6;
+}
+
+.lorebook-sync-settings .ls-vault-badge.plus { color: #7bd88f; background: rgba(123, 216, 143, 0.12); }
+.lorebook-sync-settings .ls-vault-badge.minus { color: #ff7b7b; background: rgba(255, 123, 123, 0.12); }
+.lorebook-sync-settings .ls-vault-badge.tilde { color: #ffd479; background: rgba(255, 212, 121, 0.12); }
+
+.lorebook-sync-settings .ls-vault-names {
+    font-size: 11px;
+    opacity: 0.7;
+    margin-top: 2px;
+    word-break: break-word;
+}
+
+.lorebook-sync-settings .ls-vault-detail {
+    margin: 4px 0 0 16px;
+    padding: 0;
+    font-size: 11px;
+    opacity: 0.8;
+}
+
+.lorebook-sync-settings .ls-vault-detail li {
+    margin-bottom: 2px;
+}
+
+.lorebook-sync-settings .ls-vault-plan-summary {
+    margin-top: 8px;
+    font-size: 12px;
+    opacity: 0.85;
+}
+
+.lorebook-sync-settings .ls-vault-plan-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.lorebook-sync-settings .ls-vault .ls-actions .menu_button {
+    white-space: nowrap;
+}
+
+/* ---------------- Hub + panel ---------------- */
+
+.lorebook-sync-settings .ls-hub {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.lorebook-sync-settings .ls-hub-open {
+    flex: 1;
+    text-align: center;
+}
+
+.lorebook-sync-settings .ls-hub-state {
+    margin-top: 6px;
+    min-height: 14px;
+    font-size: 11px;
+    opacity: 0.8;
+    line-height: 1.35;
+}
+
+body.ls-panel-open {
+    overflow: hidden;
+}
+
+.ls-panel {
+    position: fixed;
+    inset: 0;
+    z-index: 30000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(8, 6, 12, 0.72);
+    backdrop-filter: blur(3px);
+}
+
+.ls-panel.is-open {
+    display: flex;
+}
+
+.ls-panel .ls-panel-card {
+    position: relative;
+    isolation: isolate;
+    width: min(800px, 94vw);
+    max-height: 88vh;
+    display: flex;
+    flex-direction: column;
+    background: #17141f;
+    border: 1px solid rgba(180, 170, 255, 0.28);
+    border-radius: 14px;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6);
+    overflow: hidden;
+}
+
+/* пыль на фоне панели: медленно плывёт вверх */
+.ls-panel .ls-panel-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.55;
+    background-image:
+        radial-gradient(1.5px 1.5px at 12% 22%, rgba(255, 255, 255, 0.75) 50%, transparent 100%),
+        radial-gradient(1.5px 1.5px at 78% 34%, rgba(232, 195, 150, 0.6) 50%, transparent 100%),
+        radial-gradient(1.2px 1.2px at 43% 68%, rgba(200, 180, 255, 0.7) 50%, transparent 100%),
+        radial-gradient(1px 1px at 61% 88%, rgba(255, 255, 255, 0.5) 50%, transparent 100%),
+        radial-gradient(1.5px 1.5px at 24% 52%, rgba(155, 89, 182, 0.6) 50%, transparent 100%),
+        radial-gradient(1.2px 1.2px at 88% 12%, rgba(184, 184, 255, 0.65) 50%, transparent 100%),
+        radial-gradient(1px 1px at 55% 42%, rgba(255, 255, 255, 0.45) 50%, transparent 100%);
+    background-size: 170px 170px;
+    animation: lsPanelDust 30s linear infinite;
+}
+
+@keyframes lsPanelDust {
+    from { background-position: 0 0; }
+    to { background-position: 0 -170px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ls-panel .ls-panel-card::before {
+        animation: none;
+    }
+}
+
+.ls-panel .ls-panel-head,
+.ls-panel .ls-panel-body,
+.ls-panel .ls-panel-foot {
+    position: relative;
+    z-index: 1;
+}
+
+.ls-panel .ls-panel-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.ls-panel .ls-panel-title {
+    font-weight: 700;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+}
+
+.ls-panel .ls-panel-tabs {
+    display: flex;
+    flex: 1;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+
+.ls-panel .ls-panel-tab {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    font-size: 12px;
+    opacity: 0.65;
+    cursor: pointer;
+    user-select: none;
+}
+
+.ls-panel .ls-panel-tab:hover {
+    opacity: 1;
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.ls-panel .ls-panel-tab.is-active {
+    opacity: 1;
+    background: rgba(180, 170, 255, 0.18);
+    border-color: rgba(180, 170, 255, 0.45);
+}
+
+.ls-panel .ls-panel-tab-icon {
+    font-size: 13px;
+    line-height: 1;
+}
+
+.ls-panel .ls-panel-head-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ls-panel .ls-panel-close {
+    padding: 2px 6px;
+    border-radius: 6px;
+    opacity: 0.6;
+    cursor: pointer;
+}
+
+.ls-panel .ls-panel-close:hover {
+    opacity: 1;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.ls-panel .ls-panel-body {
+    flex: 1;
+    padding: 12px 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.ls-panel .ls-panel-foot {
+    padding: 0 16px 10px;
+}
+
+.ls-panel .ls-panel-credit {
+    position: relative;
+    z-index: 1;
+    padding: 0 16px 10px;
+    text-align: center;
+    font-size: 11px;
+    opacity: 0.45;
+    user-select: none;
+}
+
+.ls-panel .ls-panel-foot .ls-log {
+    max-height: 84px;
+}
+
+.ls-panel .ls-tab-pane {
+    display: none;
+}
+
+.ls-panel .ls-tab-pane.is-active {
+    display: block;
+}
+
+.ls-panel .ls-cat {
+    margin-bottom: 10px;
+}
+
+.ls-panel .ls-actions .menu_button,
+.ls-panel .ls-cat-head .menu_button {
+    white-space: nowrap;
+}
+
+.ls-panel .ls-db-card .ls-db-select {
+    margin-bottom: 6px;
+}
+
+.lorebook-sync-settings select.ls-db-select {
+    width: 100%;
+    background-color: rgba(0, 0, 0, 0.45);
+    color: #e6e6fa;
+    border: 1px solid rgba(180, 170, 255, 0.35);
+    border-radius: 6px;
+    padding: 4px 6px;
+    color-scheme: dark;
 }

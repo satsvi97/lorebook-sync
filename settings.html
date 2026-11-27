@@ -5,21 +5,12 @@
             <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
         </div>
         <div class="inline-drawer-content">
-            <small data-ls-i18n="desc">Синхронизация данных SillyTavern в базы Notion.</small>
+            <small data-ls-i18n="desc">Локальный бэкап и синхронизация данных SillyTavern в Notion.</small>
 
-            <label for="ls_token">Notion integration token</label>
-            <div class="ls-row">
-                <input id="ls_token" type="password" class="text_pole"
-                       placeholder="ntn_..." autocomplete="off">
-                <div id="ls_toggle_token" class="menu_button">Show</div>
-            </div>
-
-            <div class="ls-actions">
-                <div id="ls_test" class="menu_button" data-ls-i18n="test">Проверить связь</div>
-                <div id="ls_sync_all" class="menu_button" data-ls-i18n="syncAll">Синхронизировать всё</div>
-                <div id="ls_spinner" class="ls-spinner" aria-hidden="true" title="Идёт синхронизация">✦</div>
+            <div class="ls-hub">
+                <div id="ls_open_panel" class="menu_button ls-hub-open" data-ls-i18n="openPanel">Открыть панель</div>
                 <div class="ls-right">
-                    <span id="ls_version" class="ls-version" title="Версия расширения">v0.9.1</span>
+                    <span id="ls_version" class="ls-version" title="Версия расширения">v0.12.2</span>
                     <div class="ls-langs" role="group" aria-label="Language">
                         <div class="ls-lang" data-ls-lang="ru" title="Русский">RU</div>
                         <div class="ls-lang" data-ls-lang="en" title="English">EN</div>
@@ -29,116 +20,246 @@
                 </div>
             </div>
 
-            <div class="ls-actions ls-actions-second">
-                <div id="ls_create_dbs" class="menu_button" data-ls-i18n="create">Создать недостающие базы</div>
-                <div id="ls_find_dbs" class="menu_button" data-ls-i18n="findDbs">🔍 Найти базы по названию</div>
-            </div>
+            <div id="ls_hub_state" class="ls-hub-state"></div>
 
-            <label class="checkbox_label">
-                <input id="ls_upload_avatars" type="checkbox" checked>
-                <span data-ls-i18n="uploadAvatars">загружать аватары в карточки Notion</span>
-            </label>
+            <div id="ls_panel_source" hidden>
 
-            <label for="ls_parent_page" class="ls-mini-label" data-ls-i18n="parentLabel">ID страницы Notion для новых баз (необязательно)</label>
-            <input id="ls_parent_page" type="text" class="text_pole" placeholder="page id"
-                   data-ls-i18n-placeholder="parentPlaceholder">
+                <!-- ============ VAULT ============ -->
+                <div class="ls-tab-pane" data-ls-tab="vault">
+                    <div class="ls-cat ls-vault">
+                        <div class="ls-cat-head">
+                            <span data-ls-i18n="vaultTitle">🗄 Локальный vault</span>
+                        </div>
+                        <small class="ls-vault-note" data-ls-i18n="vaultDesc">Полный бэкап одним файлом: лорбуки, карточки, персоны, чаты, группы. Это обычный ZIP — открывается двойным кликом, внутри manifest.json и папки с данными. Без Notion и без интернета.</small>
 
-            <div class="ls-section-title" data-ls-i18n="databases">Базы Notion</div>
+                        <div class="ls-vault-scope">
+                            <label class="checkbox_label">
+                                <input id="ls_vault_scope_worlds" type="checkbox" checked>
+                                <span data-ls-i18n="vaultSecWorlds">Лорбуки</span>
+                            </label>
+                            <label class="checkbox_label">
+                                <input id="ls_vault_scope_characters" type="checkbox" checked>
+                                <span data-ls-i18n="vaultSecCharacters">Персонажи</span>
+                            </label>
+                            <label class="checkbox_label">
+                                <input id="ls_vault_scope_personas" type="checkbox" checked>
+                                <span data-ls-i18n="vaultSecPersonas">Персоны</span>
+                            </label>
+                            <label class="checkbox_label">
+                                <input id="ls_vault_scope_chats" type="checkbox" checked>
+                                <span data-ls-i18n="vaultSecChats">Чаты</span>
+                            </label>
+                            <label class="checkbox_label">
+                                <input id="ls_vault_scope_groups" type="checkbox" checked>
+                                <span data-ls-i18n="vaultSecGroups">Группы</span>
+                            </label>
+                        </div>
 
-            <div class="ls-cat">
-                <div class="ls-cat-head">
-                    <span data-ls-i18n="lorebooks">📚 Лорбуки</span>
-                    <div class="menu_button ls-sync-btn" data-cat="lorebooks">Sync</div>
-                </div>
-                <input id="ls_db_lorebooks" data-dbcat="lorebooks" type="text" class="text_pole" placeholder="database id">
-                <label class="checkbox_label">
-                    <input id="ls_include_empty" type="checkbox">
-                    <span data-ls-i18n="includeEmpty">включать пустые лорбуки</span>
-                </label>
-            </div>
+                        <div class="ls-actions">
+                            <div id="ls_vault_backup" class="menu_button" data-ls-i18n="vaultBackup">Сделать бэкап</div>
+                            <div id="ls_vault_pick" class="menu_button" data-ls-i18n="vaultImport">Добавить файл…</div>
+                            <input id="ls_vault_file" type="file" accept=".zip,.stvault" hidden>
+                        </div>
 
-            <div class="ls-cat">
-                <div class="ls-cat-head">
-                    <span data-ls-i18n="characters">🎭 Персонажи</span>
-                    <div class="menu_button ls-sync-btn" data-cat="characters">Sync</div>
-                </div>
-                <input id="ls_db_characters" data-dbcat="characters" type="text" class="text_pole" placeholder="database id">
-            </div>
+                        <label class="checkbox_label">
+                            <input id="ls_vault_overwrite" type="checkbox">
+                            <span data-ls-i18n="vaultOverwrite">при восстановлении перезаписывать существующее</span>
+                        </label>
 
-            <div class="ls-cat">
-                <div class="ls-cat-head">
-                    <span data-ls-i18n="personas">🧑 Персоны</span>
-                    <div class="menu_button ls-sync-btn" data-cat="personas">Sync</div>
+                        <div class="ls-section-title" data-ls-i18n="vaultHistoryTitle">История бэкапов</div>
+                        <div id="ls_vault_history" class="ls-vault-history"></div>
+                        <div id="ls_vault_report" class="ls-vault-report"></div>
+                    </div>
                 </div>
-                <input id="ls_db_personas" data-dbcat="personas" type="text" class="text_pole" placeholder="database id">
-            </div>
 
-            <div class="ls-cat">
-                <div class="ls-cat-head">
-                    <span data-ls-i18n="chats">💬 Чаты</span>
-                    <div class="menu_button ls-sync-btn" data-cat="chats">Sync</div>
-                </div>
-                <input id="ls_db_chats" data-dbcat="chats" type="text" class="text_pole" placeholder="database id">
-                <div class="ls-row ls-nums">
-                    <label class="ls-num">
-                        <span data-ls-i18n="chatLimit">чатов на персонажа</span>
-                        <input id="ls_chat_limit" class="text_pole" type="number" min="1" max="100">
-                    </label>
-                    <label class="ls-num">
-                        <span data-ls-i18n="msgLimit">сообщений в чате</span>
-                        <input id="ls_msg_limit" class="text_pole" type="number" min="1" max="5000">
-                    </label>
-                </div>
-                <label class="checkbox_label">
-                    <input id="ls_rewrite_chats" type="checkbox">
-                    <span data-ls-i18n="rewriteChats">перезаписывать чаты целиком</span>
-                </label>
-            </div>
+                <!-- ============ TELEGRAM ============ -->
+                <div class="ls-tab-pane" data-ls-tab="telegram">
+                    <div class="ls-cat ls-vault">
+                        <div class="ls-cat-head">
+                            <span data-ls-i18n="tgTitle">✈️ Telegram</span>
+                        </div>
+                        <small class="ls-vault-note" data-ls-i18n="tgDesc">Свой бот, свой приватный канал. Бэкап уходит файлом в канал, закреплённое сообщение в канале — список версий. Токен остаётся на этом компьютере, посредников нет.</small>
 
-            <div class="ls-cat">
-                <div class="ls-cat-head">
-                    <span data-ls-i18n="autoTitle">🤖 Авто-синхронизация</span>
-                </div>
-                <label class="checkbox_label">
-                    <input id="ls_auto_sync" type="checkbox">
-                    <span data-ls-i18n="autoEnable">авто-синхронизация активного чата</span>
-                </label>
-                <div class="ls-row ls-nums">
-                    <label class="ls-num">
-                        <span data-ls-i18n="autoEvery">каждые N сообщений</span>
-                        <input id="ls_auto_every" class="text_pole" type="number" min="1" max="1000">
-                    </label>
-                </div>
-                <small id="ls_auto_state" class="ls-mini-label"></small>
-            </div>
+                        <div class="ls-section-title" data-ls-i18n="tgHowto">Как завести за 2 минуты</div>
+                        <small class="ls-mini-label" data-ls-i18n="tgHowtoBody">1) @BotFather → /newbot → скопируй токен. 2) Создай приватный канал и добавь туда бота администратором с правом писать. 3) ID канала: перешли любое сообщение из канала боту @userinfobot, либо возьми число из ссылки t.me/c/…/… — вид -100…</small>
 
+                        <label for="ls_tg_token" class="ls-mini-label">Bot token</label>
+                        <div class="ls-row">
+                            <input id="ls_tg_token" type="password" class="text_pole"
+                                   placeholder="123456:AA…" autocomplete="off">
+                            <div id="ls_tg_toggle" class="menu_button">Show</div>
+                        </div>
 
-            <div class="ls-cat">
-                <div class="ls-cat-head">
-                    <span data-ls-i18n="importTitle">⬇ Импорт из Notion</span>
-                </div>
-                <label class="checkbox_label">
-                    <input id="ls_import_overwrite" type="checkbox">
-                    <span data-ls-i18n="importOverwrite">перезаписывать существующее</span>
-                </label>
-                <div class="ls-actions">
-                    <div id="ls_restore_lorebooks" class="menu_button" data-ls-i18n="restoreLorebooks">Восстановить лорбуки</div>
-                    <div id="ls_restore_characters" class="menu_button" data-ls-i18n="restoreCharacters">Восстановить персонажей</div>
-                    <div id="ls_restore_personas" class="menu_button" data-ls-i18n="restorePersonas">Восстановить персон</div>
-                </div>
-            </div>
+                        <label for="ls_tg_chat" class="ls-mini-label" data-ls-i18n="tgChat">ID канала (или @username)</label>
+                        <input id="ls_tg_chat" type="text" class="text_pole" placeholder="-1001234567890"
+                               autocomplete="off">
 
-            <div class="ls-cat">
-                <div class="ls-cat-head">
-                    <span data-ls-i18n="exportTitle">📦 Экспорт в Markdown (Obsidian)</span>
+                        <div class="ls-actions">
+                            <div id="ls_tg_check" class="menu_button" data-ls-i18n="tgCheck">Проверить</div>
+                            <div id="ls_tg_send" class="menu_button" data-ls-i18n="tgSend">Отправить бэкап</div>
+                            <div id="ls_tg_refresh" class="menu_button" data-ls-i18n="tgRefresh">⟳ Список версий</div>
+                        </div>
+
+                        <div class="ls-section-title" data-ls-i18n="tgVersionsTitle">Версии в канале</div>
+                        <div id="ls_tg_versions" class="ls-vault-history"></div>
+                    </div>
                 </div>
-                <label class="checkbox_label">
-                    <input id="ls_export_chats" type="checkbox">
-                    <span data-ls-i18n="exportChats">включать чаты (может быть долго)</span>
-                </label>
-                <div class="ls-actions">
-                    <div id="ls_export_md" class="menu_button" data-ls-i18n="exportButton">Скачать .md архив</div>
+
+                <!-- ============ NOTION ============ -->
+                <div class="ls-tab-pane" data-ls-tab="notion">
+                    <div class="ls-cat">
+                        <div class="ls-cat-head">
+                            <span data-ls-i18n="notionTitle">📓 Notion</span>
+                            <div id="ls_sync_all" class="menu_button" data-ls-i18n="syncAll">Синхронизировать всё</div>
+                        </div>
+
+                        <label for="ls_token">Notion integration token</label>
+                        <div class="ls-row">
+                            <input id="ls_token" type="password" class="text_pole"
+                                   placeholder="ntn_..." autocomplete="off">
+                            <div id="ls_toggle_token" class="menu_button">Show</div>
+                        </div>
+
+                        <div class="ls-actions">
+                            <div id="ls_test" class="menu_button" data-ls-i18n="test">Проверить связь</div>
+                            <div id="ls_refresh_dbs" class="menu_button" data-ls-i18n="refreshDbs">⟳ Обновить список баз</div>
+                            <div id="ls_find_dbs" class="menu_button" data-ls-i18n="findDbs">🔍 Подобрать автоматически</div>
+                        </div>
+
+                        <label class="checkbox_label">
+                            <input id="ls_upload_avatars" type="checkbox" checked>
+                            <span data-ls-i18n="uploadAvatars">загружать аватары в карточки Notion</span>
+                        </label>
+
+                        <label for="ls_parent_page" class="ls-mini-label" data-ls-i18n="parentLabel">ID страницы Notion для новых баз (необязательно)</label>
+                        <input id="ls_parent_page" type="text" class="text_pole" placeholder="page id"
+                               data-ls-i18n-placeholder="parentPlaceholder">
+
+                        <div class="ls-section-title" data-ls-i18n="databases">Базы Notion</div>
+
+                        <div class="ls-cat ls-db-card">
+                            <div class="ls-cat-head">
+                                <span data-ls-i18n="lorebooks">📚 Лорбуки</span>
+                                <div class="menu_button ls-sync-btn" data-cat="lorebooks">Sync</div>
+                            </div>
+                            <select id="ls_select_lorebooks" class="text_pole ls-db-select" data-dbcat="lorebooks">
+                                <option value="" data-ls-i18n="dbNotPicked">— база не выбрана —</option>
+                            </select>
+                            <input id="ls_db_lorebooks" data-dbcat="lorebooks" type="text" class="text_pole" placeholder="database id">
+                            <label class="checkbox_label">
+                                <input id="ls_include_empty" type="checkbox">
+                                <span data-ls-i18n="includeEmpty">включать пустые лорбуки</span>
+                            </label>
+                        </div>
+
+                        <div class="ls-cat ls-db-card">
+                            <div class="ls-cat-head">
+                                <span data-ls-i18n="characters">🎭 Персонажи</span>
+                                <div class="menu_button ls-sync-btn" data-cat="characters">Sync</div>
+                            </div>
+                            <select id="ls_select_characters" class="text_pole ls-db-select" data-dbcat="characters">
+                                <option value="" data-ls-i18n="dbNotPicked">— база не выбрана —</option>
+                            </select>
+                            <input id="ls_db_characters" data-dbcat="characters" type="text" class="text_pole" placeholder="database id">
+                        </div>
+
+                        <div class="ls-cat ls-db-card">
+                            <div class="ls-cat-head">
+                                <span data-ls-i18n="personas">🧑 Персоны</span>
+                                <div class="menu_button ls-sync-btn" data-cat="personas">Sync</div>
+                            </div>
+                            <select id="ls_select_personas" class="text_pole ls-db-select" data-dbcat="personas">
+                                <option value="" data-ls-i18n="dbNotPicked">— база не выбрана —</option>
+                            </select>
+                            <input id="ls_db_personas" data-dbcat="personas" type="text" class="text_pole" placeholder="database id">
+                        </div>
+
+                        <div class="ls-cat ls-db-card">
+                            <div class="ls-cat-head">
+                                <span data-ls-i18n="chats">💬 Чаты</span>
+                                <div class="menu_button ls-sync-btn" data-cat="chats">Sync</div>
+                            </div>
+                            <select id="ls_select_chats" class="text_pole ls-db-select" data-dbcat="chats">
+                                <option value="" data-ls-i18n="dbNotPicked">— база не выбрана —</option>
+                            </select>
+                            <input id="ls_db_chats" data-dbcat="chats" type="text" class="text_pole" placeholder="database id">
+                            <div class="ls-row ls-nums">
+                                <label class="ls-num">
+                                    <span data-ls-i18n="chatLimit">чатов на персонажа</span>
+                                    <input id="ls_chat_limit" class="text_pole" type="number" min="1" max="100">
+                                </label>
+                                <label class="ls-num">
+                                    <span data-ls-i18n="msgLimit">сообщений в чате</span>
+                                    <input id="ls_msg_limit" class="text_pole" type="number" min="1" max="5000">
+                                </label>
+                            </div>
+                            <label class="checkbox_label">
+                                <input id="ls_rewrite_chats" type="checkbox">
+                                <span data-ls-i18n="rewriteChats">перезаписывать чаты целиком</span>
+                            </label>
+                        </div>
+
+                        <div class="ls-actions">
+                            <div id="ls_create_dbs" class="menu_button" data-ls-i18n="create">Создать недостающие базы</div>
+                        </div>
+                    </div>
                 </div>
+
+                <!-- ============ AUTO ============ -->
+                <div class="ls-tab-pane" data-ls-tab="auto">
+                    <div class="ls-cat">
+                        <div class="ls-cat-head">
+                            <span data-ls-i18n="autoTitle">🤖 Авто-синхронизация</span>
+                        </div>
+                        <label class="checkbox_label">
+                            <input id="ls_auto_sync" type="checkbox">
+                            <span data-ls-i18n="autoEnable">авто-синхронизация активного чата</span>
+                        </label>
+                        <div class="ls-row ls-nums">
+                            <label class="ls-num">
+                                <span data-ls-i18n="autoEvery">каждые N сообщений</span>
+                                <input id="ls_auto_every" class="text_pole" type="number" min="1" max="1000">
+                            </label>
+                        </div>
+                        <small id="ls_auto_state" class="ls-mini-label"></small>
+                    </div>
+                </div>
+
+                <!-- ============ IMPORT ============ -->
+                <div class="ls-tab-pane" data-ls-tab="import">
+                    <div class="ls-cat">
+                        <div class="ls-cat-head">
+                            <span data-ls-i18n="importTitle">⬇ Импорт из Notion</span>
+                        </div>
+                        <label class="checkbox_label">
+                            <input id="ls_import_overwrite" type="checkbox">
+                            <span data-ls-i18n="importOverwrite">перезаписывать существующее</span>
+                        </label>
+                        <div class="ls-actions">
+                            <div id="ls_restore_lorebooks" class="menu_button" data-ls-i18n="restoreLorebooks">Восстановить лорбуки</div>
+                            <div id="ls_restore_characters" class="menu_button" data-ls-i18n="restoreCharacters">Восстановить персонажей</div>
+                            <div id="ls_restore_personas" class="menu_button" data-ls-i18n="restorePersonas">Восстановить персон</div>
+                            <div id="ls_restore_chats" class="menu_button" data-ls-i18n="restoreChats">Восстановить чаты</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ============ EXPORT ============ -->
+                <div class="ls-tab-pane" data-ls-tab="export">
+                    <div class="ls-cat">
+                        <div class="ls-cat-head">
+                            <span data-ls-i18n="exportTitle">📦 Экспорт в Markdown (Obsidian)</span>
+                        </div>
+                        <label class="checkbox_label">
+                            <input id="ls_export_chats" type="checkbox">
+                            <span data-ls-i18n="exportChats">включать чаты (может быть долго)</span>
+                        </label>
+                        <div class="ls-actions">
+                            <div id="ls_export_md" class="menu_button" data-ls-i18n="exportButton">Скачать .md архив</div>
+                        </div>
+                    </div>
+                </div>
+
             </div>
 
             <div id="ls_progress" class="ls-progress"></div>

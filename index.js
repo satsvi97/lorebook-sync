@@ -7,9 +7,12 @@
 
 import { extension_settings, getContext } from '../../../extensions.js';
 import { getRequestHeaders, eventSource, event_types } from '../../../../script.js';
+import { initVaultUi } from './vault/ui.js';
+import { initTelegramUi } from './vault/telegram.js';
+import { initPanel } from './panel.js';
 
 const MODULE_NAME = 'lorebook-sync';
-const EXT_VERSION = '0.9.1';
+const EXT_VERSION = '0.12.2';
 
 console.info('Lorebook Sync v' + EXT_VERSION + ' loaded');
 const NOTION_API = 'https://api.notion.com/v1';
@@ -42,7 +45,7 @@ const I18N = {
         test: 'Проверить связь',
         syncAll: 'Синхронизировать всё',
         create: 'Создать недостающие базы',
-        findDbs: '🔍 Найти базы по названию',
+        findDbs: '🔍 Подобрать автоматически',
         parentLabel: 'ID страницы Notion для новых баз (необязательно)',
         parentPlaceholder: 'page id',
         databases: 'Базы Notion',
@@ -62,11 +65,106 @@ const I18N = {
         restoreLorebooks: 'Восстановить лорбуки',
         restoreCharacters: 'Восстановить персонажей',
         restorePersonas: 'Восстановить персон',
+        restoreChats: 'Восстановить чаты',
         uploadAvatars: 'загружать аватары в карточки Notion',
         exportTitle: '📦 Экспорт в Markdown (Obsidian)',
         exportChats: 'включать чаты (может быть долго)',
         exportButton: 'Скачать .md архив',
         dbPlaceholder: 'database id',
+
+        vaultTitle: '🗄 Локальный vault',
+        vaultDesc: 'Полный бэкап одним файлом: лорбуки, карточки, персоны, чаты, группы. Это обычный ZIP — открывается двойным кликом, внутри manifest.json и папки с данными. Без Notion и без интернета.',
+        vaultBackup: 'Сделать бэкап',
+        vaultImport: 'Добавить файл…',
+        vaultOverwrite: 'при восстановлении перезаписывать существующее',
+        vaultHistoryTitle: 'История бэкапов',
+        vaultSecWorlds: 'Лорбуки',
+        vaultSecCharacters: 'Персонажи',
+        vaultSecPersonas: 'Персоны',
+        vaultSecChats: 'Чаты',
+        vaultSecGroups: 'Группы',
+        vaultSecGroupChats: 'Групповые чаты',
+        vaultEmpty: 'Пока пусто. Первый бэкап — и данные перестанут быть заложниками одной установки.',
+        vaultHistoryBroken: 'История недоступна: ',
+        vaultPickScope: 'Выбери хотя бы один раздел для бэкапа.',
+        vaultCollecting: 'Собираю данные…',
+        vaultPacking: 'Упаковываю в .stvault…',
+        vaultNoData: 'Нечего сохранять: в выбранных разделах пусто.',
+        vaultSaved: 'Бэкап готов: {size} за {seconds} с. Скачан и сохранён в истории.',
+        vaultSavedNoHistory: 'Бэкап готов: {size} за {seconds} с. Скачан, но в историю не попал (нет места в браузере).',
+        vaultFailed: 'Ошибка: ',
+        vaultDiff: 'Δ изменения',
+        vaultDiffTitle: 'Изменения',
+        vaultDiffNone: 'Изменений нет — содержимое идентично.',
+        vaultChatEdited: 'правки внутри',
+        vaultRestore: 'Восстановить',
+        vaultDownload: 'Скачать',
+        vaultDelete: 'Удалить',
+        vaultDeleteConfirm: 'Удалить этот бэкап из истории? Файл на диске останется.',
+        vaultDeleted: 'Бэкап удалён из истории.',
+        vaultSnapshotMissing: 'Снапшот не найден в истории.',
+        vaultPlanning: 'Сравниваю с текущим состоянием…',
+        vaultPlanTitle: 'Что будет сделано',
+        vaultPlanSummary: 'создать: {create} · перезаписать: {overwrite} · пропустить: {skip}',
+        vaultApply: 'Применить',
+        vaultCancel: 'Отмена',
+        vaultRestoring: 'Восстанавливаю…',
+        vaultRestored: 'Готово: восстановлено {ok}, пропущено {skipped}, ошибок {failed}.',
+        vaultRestoreErrors: 'Не удалось восстановить',
+        vaultReading: 'Читаю файл…',
+        vaultImported: 'Файл добавлен в историю: {name}',
+        vaultBadFile: 'Это не vault-файл: ',
+        vaultCountWorlds: 'лорбуков: {n}',
+        vaultCountCharacters: 'карт: {n}',
+        vaultCountChats: 'чатов: {n}',
+        vaultCountPersonas: 'персон: {n}',
+        vaultCountGroups: 'групп: {n}',
+        vaultCountEmpty: 'пусто',
+
+        openPanel: 'Открыть панель',
+        tabVault: 'Vault',
+        tabNotion: 'Notion',
+        tabAuto: 'Авто',
+        tabImport: 'Импорт',
+        tabExport: 'Экспорт',
+        notionTitle: '📓 Notion',
+        refreshDbs: '⟳ Обновить список баз',
+        dbNotPicked: '— база не выбрана —',
+        dbUnavailable: 'недоступна интеграции · {id}',
+        dbUntitled: 'без названия',
+        dbNeedToken: 'Сначала укажите Notion integration token.',
+        dbListLoaded: 'Видно баз: {n}. Выбери нужную в списке.',
+        dbListEmpty: 'Интеграция не видит ни одной базы. Проверь Share → Connections у базы в Notion.',
+        dbListFailed: 'Список баз: ',
+
+        tgTitle: '✈️ Telegram',
+        tgDesc: 'Свой бот, свой приватный канал. Бэкап уходит файлом в канал, закреплённое сообщение в канале — список версий. Токен остаётся на этом компьютере, посредников нет.',
+        tgHowto: 'Как завести за 2 минуты',
+        tgHowtoBody: '1) @BotFather → /newbot → скопируй токен. 2) Создай приватный канал и добавь туда бота администратором с правом писать. 3) ID канала: перешли любое сообщение из канала боту @userinfobot, либо возьми число из ссылки t.me/c/…/… — вид -100…',
+        tgChat: 'ID канала (или @username)',
+        tgCheck: 'Проверить',
+        tgSend: 'Отправить бэкап',
+        tgRefresh: '⟳ Список версий',
+        tgVersionsTitle: 'Версии в канале',
+        tgPull: 'Забрать',
+        tgNeedToken: 'Сначала вставь токен бота.',
+        tgNeedChat: 'Укажи ID канала.',
+        tgChecking: 'Проверяю бота и канал…',
+        tgBotOk: 'Бот {user} · канал «{chat}» · права: {rights}',
+        tgRightsAdmin: 'администратор',
+        tgRightsNo: 'НЕ администратор — писать в канал не сможет',
+        tgCheckFailed: 'Проверка не прошла: ',
+        tgSending: 'Отправляю бэкап в канал…',
+        tgSent: 'Бэкап в канале: {name}',
+        tgSendFailed: 'Отправка не удалась: ',
+        tgLoading: 'Читаю список версий…',
+        tgCount: 'Версий в канале: {n}',
+        tgListFailed: 'Список версий: ',
+        tgEmpty: 'В канале пока нет версий. Первая же отправка создаст закреплённый список.',
+        tgPulling: 'Готовлю файл из канала…',
+        tgPulled: 'Файл {name} скачивается в «Загрузки». Открой «⬇ Импорт» и выбери его — Telegram не отдаёт файл браузеру напрямую.',
+        tgPullFailed: 'Не удалось забрать: ',
+        tabTelegram: 'Telegram',
     },
     en: {
         desc: 'Sync SillyTavern data to Notion databases.',
@@ -75,7 +173,7 @@ const I18N = {
         test: 'Test connection',
         syncAll: 'Sync all',
         create: 'Create missing databases',
-        findDbs: 'Find databases by title',
+        findDbs: 'Match automatically',
         parentLabel: 'Notion page ID for new databases (optional)',
         parentPlaceholder: 'page id',
         databases: 'Notion databases',
@@ -95,11 +193,106 @@ const I18N = {
         restoreLorebooks: 'Restore lorebooks',
         restoreCharacters: 'Restore characters',
         restorePersonas: 'Restore personas',
+        restoreChats: 'Restore chats',
         uploadAvatars: 'upload avatars into Notion cards',
         exportTitle: '📦 Export to Markdown (Obsidian)',
         exportChats: 'include chats (can be slow)',
         exportButton: 'Download .md archive',
         dbPlaceholder: 'database id',
+
+        vaultTitle: '🗄 Local vault',
+        vaultDesc: 'One-file backup: lorebooks, character cards, personas, chats, groups. It is a plain ZIP — double-click to open, manifest.json plus data folders inside. No Notion, no internet.',
+        vaultBackup: 'Make backup',
+        vaultImport: 'Add file…',
+        vaultOverwrite: 'overwrite existing on restore',
+        vaultHistoryTitle: 'Backup history',
+        vaultSecWorlds: 'Lorebooks',
+        vaultSecCharacters: 'Characters',
+        vaultSecPersonas: 'Personas',
+        vaultSecChats: 'Chats',
+        vaultSecGroups: 'Groups',
+        vaultSecGroupChats: 'Group chats',
+        vaultEmpty: 'Nothing yet. One backup and your data stops depending on a single install.',
+        vaultHistoryBroken: 'History unavailable: ',
+        vaultPickScope: 'Pick at least one section to back up.',
+        vaultCollecting: 'Collecting data…',
+        vaultPacking: 'Packing .stvault…',
+        vaultNoData: 'Nothing to save: selected sections are empty.',
+        vaultSaved: 'Backup ready: {size} in {seconds}s. Downloaded and saved to history.',
+        vaultSavedNoHistory: 'Backup ready: {size} in {seconds}s. Downloaded, but history write failed (browser storage full).',
+        vaultFailed: 'Error: ',
+        vaultDiff: 'Δ changes',
+        vaultDiffTitle: 'Changes',
+        vaultDiffNone: 'No changes — contents are identical.',
+        vaultChatEdited: 'edits inside',
+        vaultRestore: 'Restore',
+        vaultDownload: 'Download',
+        vaultDelete: 'Delete',
+        vaultDeleteConfirm: 'Remove this backup from history? The file on disk stays.',
+        vaultDeleted: 'Backup removed from history.',
+        vaultSnapshotMissing: 'Snapshot not found in history.',
+        vaultPlanning: 'Comparing with current state…',
+        vaultPlanTitle: 'What will happen',
+        vaultPlanSummary: 'create: {create} · overwrite: {overwrite} · skip: {skip}',
+        vaultApply: 'Apply',
+        vaultCancel: 'Cancel',
+        vaultRestoring: 'Restoring…',
+        vaultRestored: 'Done: restored {ok}, skipped {skipped}, failed {failed}.',
+        vaultRestoreErrors: 'Could not restore',
+        vaultReading: 'Reading file…',
+        vaultImported: 'File added to history: {name}',
+        vaultBadFile: 'Not a vault file: ',
+        vaultCountWorlds: 'lorebooks: {n}',
+        vaultCountCharacters: 'cards: {n}',
+        vaultCountChats: 'chats: {n}',
+        vaultCountPersonas: 'personas: {n}',
+        vaultCountGroups: 'groups: {n}',
+        vaultCountEmpty: 'empty',
+
+        openPanel: 'Open panel',
+        tabVault: 'Vault',
+        tabNotion: 'Notion',
+        tabAuto: 'Auto',
+        tabImport: 'Import',
+        tabExport: 'Export',
+        notionTitle: '📓 Notion',
+        refreshDbs: '⟳ Refresh databases',
+        dbNotPicked: '— no database —',
+        dbUnavailable: 'not shared with integration · {id}',
+        dbUntitled: 'untitled',
+        dbNeedToken: 'Set the Notion integration token first.',
+        dbListLoaded: 'Visible databases: {n}. Pick one in the list.',
+        dbListEmpty: 'The integration sees no databases. Check Share → Connections in Notion.',
+        dbListFailed: 'Database list: ',
+
+        tgTitle: '✈️ Telegram',
+        tgDesc: 'Your own bot, your own private channel. The backup is sent there as a file, and a pinned message in the channel is the version list. The token stays on this machine, no middleman.',
+        tgHowto: 'Set up in 2 minutes',
+        tgHowtoBody: '1) @BotFather → /newbot → copy the token. 2) Create a private channel and add the bot as an administrator with posting rights. 3) Channel ID: forward any channel message to @userinfobot, or take the number from a t.me/c/…/… link — it looks like -100…',
+        tgChat: 'Channel ID (or @username)',
+        tgCheck: 'Check',
+        tgSend: 'Send backup',
+        tgRefresh: '⟳ Version list',
+        tgVersionsTitle: 'Versions in the channel',
+        tgPull: 'Pull',
+        tgNeedToken: 'Paste the bot token first.',
+        tgNeedChat: 'Set the channel ID.',
+        tgChecking: 'Checking the bot and the channel…',
+        tgBotOk: 'Bot {user} · channel "{chat}" · rights: {rights}',
+        tgRightsAdmin: 'administrator',
+        tgRightsNo: 'NOT an administrator — it cannot post',
+        tgCheckFailed: 'Check failed: ',
+        tgSending: 'Sending the backup…',
+        tgSent: 'Backup is in the channel: {name}',
+        tgSendFailed: 'Send failed: ',
+        tgLoading: 'Reading the version list…',
+        tgCount: 'Versions in the channel: {n}',
+        tgListFailed: 'Version list: ',
+        tgEmpty: 'No versions yet. The first send creates the pinned list.',
+        tgPulling: 'Preparing the file from the channel…',
+        tgPulled: '{name} is downloading to your Downloads folder. Open “⬇ Import” and pick it — Telegram does not let the browser read the file directly.',
+        tgPullFailed: 'Pull failed: ',
+        tabTelegram: 'Telegram',
     },
     uk: {
         desc: 'Синхронізація даних SillyTavern у бази Notion.',
@@ -178,8 +371,18 @@ function t(key) {
     return I18N.ru[key] != null ? I18N.ru[key] : key;
 }
 
-function applyLanguage() {
-    jQuery('.lorebook-sync-settings [data-ls-i18n]').each(function () {
+/**
+ * 1.12.x always injects Content-Type: application/json, which breaks
+ * multipart uploads; strip it for FormData requests.
+ */
+function formHeaders() {
+    const headers = Object.assign({}, getRequestHeaders());
+    delete headers['Content-Type'];
+    delete headers['content-type'];
+    return headers;
+}
+
+function applyLanguage() {    jQuery('.lorebook-sync-settings [data-ls-i18n]').each(function () {
         const key = jQuery(this).attr('data-ls-i18n');
         if (key) {
             jQuery(this).text(t(key));
@@ -198,6 +401,10 @@ function applyLanguage() {
         .removeClass('active')
         .filter('[data-ls-lang="' + lang + '"]')
         .addClass('active');
+
+    if (panelApi && typeof panelApi.updateLabels === 'function') {
+        panelApi.updateLabels();
+    }
 
     const tokenField = jQuery('#ls_token');
     const toggle = jQuery('#ls_toggle_token');
@@ -224,6 +431,8 @@ const defaultSettings = Object.freeze({
     importOverwrite: false,
     uploadAvatars: true,
     exportChats: false,
+    tgToken: '',
+    tgChatId: '',
     lastSync: '',
 });
 
@@ -249,6 +458,16 @@ function getSettings() {
 
 function persist() {
     const context = getContext();
+    const settings = getSettings();
+
+    // A freshly initialised block (for example after a partial settings load)
+    // must never overwrite a configured one: heal from the mirror first.
+    if (!settings.token && !settings.lorebooksDb && !settings.charactersDb
+        && !settings.personasDb && !settings.chatsDb) {
+        healSettingsFromMirror(settings);
+    }
+
+    mirrorSettings(settings);
     try {
         if (typeof context.saveSettingsDebounced === 'function') {
             context.saveSettingsDebounced();
@@ -260,9 +479,57 @@ function persist() {
     }
 }
 
+/**
+ * A stale Tavern tab can save its old extension_settings over the fresh ones
+ * (token and database ids vanish). The mirror in localStorage heals that on the
+ * next load; empties are never written into it, so a stale tab cannot erase it.
+ */
+const MIRROR_KEY = 'lorebook-sync.settings-mirror';
+const MIRROR_FIELDS = ['token', 'lorebooksDb', 'charactersDb', 'personasDb', 'chatsDb', 'parentPageId', 'tgToken', 'tgChatId'];
+
+function mirrorSettings(settings) {
+    try {
+        const payload = {};
+        let hasValue = false;
+        for (const key of MIRROR_FIELDS) {
+            payload[key] = settings[key] || '';
+            if (payload[key]) {
+                hasValue = true;
+            }
+        }
+        if (!hasValue) {
+            return;
+        }
+        localStorage.setItem(MIRROR_KEY, JSON.stringify(payload));
+    } catch (err) {
+        console.warn('Lorebook Sync: mirror write failed', err);
+    }
+}
+
+function healSettingsFromMirror(settings) {
+    try {
+        const raw = localStorage.getItem(MIRROR_KEY);
+        if (!raw) {
+            return false;
+        }
+        const saved = JSON.parse(raw) || {};
+        let changed = false;
+        for (const key of MIRROR_FIELDS) {
+            if (!settings[key] && saved[key]) {
+                settings[key] = saved[key];
+                changed = true;
+            }
+        }
+        return changed;
+    } catch (err) {
+        return false;
+    }
+}
+
 function shortId(id) {
     const value = String(id || '');
-    return value.length > 10 ? (value.slice(0, 8) + '…') : value;
+    // Notion ids share a long prefix, so the tail is what actually tells them apart.
+    return value.length > 10 ? ('…' + value.slice(-6)) : value;
 }
 
 function setDbField(category, value) {
@@ -278,6 +545,13 @@ function timestamp() {
 }
 
 function setStatus(text, kind) {
+    const hub = jQuery('#ls_hub_state');
+    if (hub.length) {
+        hub.text(text)
+            .removeClass('ls-ok ls-error ls-info ls-muted')
+            .addClass('ls-' + (kind || 'info'));
+    }
+
     const area = jQuery('#ls_log');
     if (!area.length) {
         console.log('Lorebook Sync:', text);
@@ -578,6 +852,55 @@ function snapshotBlock(kind, payload) {
     };
 }
 
+function bytesToBase64(bytes) {
+    let binary = '';
+    const chunk = 0x8000;
+    for (let index = 0; index < bytes.length; index += chunk) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(index, index + chunk));
+    }
+    return btoa(binary);
+}
+
+function base64ToBytes(value) {
+    const binary = atob(value);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index++) {
+        bytes[index] = binary.charCodeAt(index);
+    }
+    return bytes;
+}
+
+/**
+ * Snapshots can be big (a chat with hundreds of messages), so they are
+ * gzipped + base64 and stored in one code block. Falls back to plain JSON
+ * when the browser has no CompressionStream.
+ */
+async function packedSnapshotBlock(kind, payload) {
+    const data = { kind };
+    for (const key of Object.keys(payload || {})) {
+        data[key] = payload[key];
+    }
+
+    if (typeof CompressionStream !== 'function' || typeof Response !== 'function') {
+        return snapshotBlock(kind, payload);
+    }
+
+    try {
+        const bytes = new TextEncoder().encode(JSON.stringify(data));
+        const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));
+        const buffer = new Uint8Array(await new Response(stream).arrayBuffer());
+        const text = SNAPSHOT_PREFIX + 'Z' + bytesToBase64(buffer) + '⟧';
+        return {
+            object: 'block',
+            type: 'code',
+            code: { language: 'json', rich_text: richText(text) },
+        };
+    } catch (err) {
+        console.warn('Lorebook Sync: snapshot compression failed', err);
+        return snapshotBlock(kind, payload);
+    }
+}
+
 async function listChildBlocks(pageId) {
     const blocks = [];
     let cursor = undefined;
@@ -611,13 +934,45 @@ async function readSnapshot(pageId) {
         if (end < SNAPSHOT_PREFIX.length) {
             continue;
         }
+        const body = block.text.slice(SNAPSHOT_PREFIX.length, end);
+
+        if (body.startsWith('Z')) {
+            try {
+                const bytes = base64ToBytes(body.slice(1));
+                const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+                const text = await new Response(stream).text();
+                return JSON.parse(text);
+            } catch (err) {
+                console.warn('Lorebook Sync: snapshot unpack failed', err);
+                return null;
+            }
+        }
+
         try {
-            return JSON.parse(block.text.slice(SNAPSHOT_PREFIX.length, end));
+            return JSON.parse(body);
         } catch (err) {
             return null;
         }
     }
     return null;
+}
+
+/**
+ * Replace the snapshot block of a page (used when a chat grows and the stored
+ * snapshot has to follow). Plain snapshots are removed by prefix match.
+ */
+async function replaceSnapshot(pageId, kind, payload) {
+    const blocks = await listChildBlocks(pageId);
+    for (const block of blocks) {
+        if (block.type === 'code' && block.text.startsWith(SNAPSHOT_PREFIX)) {
+            try {
+                await notionRequest('/blocks/' + block.id, { method: 'DELETE' });
+            } catch (err) {
+                console.warn('Lorebook Sync: old snapshot delete failed', err);
+            }
+        }
+    }
+    await appendBlocks(pageId, [await packedSnapshotBlock(kind, payload)]);
 }
 
 async function listDatabasePages(databaseId) {
@@ -778,6 +1133,25 @@ async function upsertPage(databaseId, title, blocks) {
 /* ------------------------------------------------------------------ */
 
 async function listLorebooks() {
+    // 1.12.x dropped /api/worldinfo/list: the list ships with the settings payload.
+    try {
+        const response = await fetch('/api/settings/get', {
+            method: 'POST',
+            headers: getRequestHeaders(),
+            body: JSON.stringify({}),
+        });
+        if (response.ok) {
+            const settings = await response.json();
+            if (Array.isArray(settings && settings.world_names)) {
+                return settings.world_names.map(function (name) {
+                    return { name: name };
+                });
+            }
+        }
+    } catch (err) {
+        console.warn('Lorebook Sync: world_names lookup failed', err);
+    }
+
     const response = await fetch('/api/worldinfo/list', {
         method: 'POST',
         headers: getRequestHeaders(),
@@ -806,7 +1180,7 @@ async function listCharacterChats(character) {
     const response = await fetch('/api/characters/chats', {
         method: 'POST',
         headers: getRequestHeaders(),
-        body: JSON.stringify({ avatar_url: character.avatar, simple: true }),
+        body: JSON.stringify({ avatar_url: character.avatar }),
     });
     if (!response.ok) {
         return [];
@@ -815,13 +1189,17 @@ async function listCharacterChats(character) {
     return Array.isArray(data) ? data : [];
 }
 
+function chatFileName(file) {
+    return String((file && (file.file_name || file.file_id)) || '').replace(/\.jsonl$/i, '');
+}
+
 async function readChat(character, file) {
     const response = await fetch('/api/chats/get', {
         method: 'POST',
         headers: getRequestHeaders(),
         body: JSON.stringify({
             ch_name: character.name,
-            file_name: file.file_id,
+            file_name: chatFileName(file),
             avatar_url: character.avatar,
         }),
     });
@@ -1070,6 +1448,39 @@ async function syncPersonas() {
 
     setStatus('Персоны: найдено ' + avatars.length, 'info');
 
+    // Persona names repeat ("Селена" with two different bios), so the page
+    // identity is the avatar file, not the title.
+    const pages = await listDatabasePages(settings.personasDb);
+    const byAvatar = new Map();
+    const titles = new Set();
+    const unclaimed = [];
+
+    for (const page of pages) {
+        titles.add(normalizeTitle(pageTitle(page)));
+        const marker = readMarker(page);
+        if (marker && marker.kind === 'persona' && marker.avatar) {
+            byAvatar.set(marker.avatar, page);
+        } else {
+            const snapshot = await readSnapshot(page.id);
+            if (snapshot && snapshot.avatar) {
+                byAvatar.set(snapshot.avatar, page);
+            } else {
+                unclaimed.push(page);
+            }
+        }
+    }
+
+    function uniqueTitle(name) {
+        let title = name;
+        let index = 2;
+        while (titles.has(normalizeTitle(title))) {
+            title = name + ' (' + index + ')';
+            index++;
+        }
+        titles.add(normalizeTitle(title));
+        return title;
+    }
+
     let ok = 0;
     let failed = 0;
     let skipped = 0;
@@ -1080,10 +1491,19 @@ async function syncPersonas() {
             const blocks = personaBlocks(avatar, name, descriptions[avatar]);
             const signature = hashString(JSON.stringify(blocks));
 
-            const existing = await findPageByTitle(settings.personasDb, name);
-            const marker = existing ? readMarker(existing) : null;
-            const unchanged = Boolean(existing && marker && marker.kind === 'persona'
-                && marker.hash === signature && marker.snap === '1');
+            let page = byAvatar.get(avatar) || null;
+            if (!page) {
+                const legacy = unclaimed.findIndex(function (candidate) {
+                    return normalizeTitle(pageTitle(candidate)) === normalizeTitle(name);
+                });
+                if (legacy >= 0) {
+                    page = unclaimed.splice(legacy, 1)[0];
+                }
+            }
+
+            const marker = page ? readMarker(page) : null;
+            const unchanged = Boolean(page && marker && marker.kind === 'persona'
+                && marker.hash === signature && marker.snap === '1' && marker.avatar === avatar);
             const needsAvatar = Boolean(settings.uploadAvatars && (!marker || marker.av !== '1'));
 
             if (unchanged && !needsAvatar) {
@@ -1093,16 +1513,22 @@ async function syncPersonas() {
             }
 
             if (unchanged && needsAvatar) {
-                const done = await applyAvatar(existing.id, avatarUrlForPersona(avatar), name);
+                const done = await applyAvatar(page.id, avatarUrlForPersona(avatar), name);
                 if (done) {
-                    await writeMarker(existing.id, { kind: 'persona', hash: signature, av: 1 });
+                    await writeMarker(page.id, { kind: 'persona', hash: signature, snap: 1, av: 1, avatar });
                 }
                 setStatus('— ' + name + ': контент без изменений', 'muted');
                 skipped++;
                 continue;
             }
 
-            const pageId = await upsertPage(settings.personasDb, name, blocks);
+            let pageId = page ? page.id : null;
+            if (pageId) {
+                await clearPage(pageId);
+            } else {
+                pageId = await createPage(settings.personasDb, uniqueTitle(name));
+            }
+            await appendBlocks(pageId, blocks);
             await appendBlocks(pageId, [snapshotBlock('persona', { name, avatar, description: descriptions[avatar] || {} })]);
 
             let avatarDone = false;
@@ -1110,8 +1536,8 @@ async function syncPersonas() {
                 avatarDone = await applyAvatar(pageId, avatarUrlForPersona(avatar), name);
             }
 
-            await writeMarker(pageId, { kind: 'persona', hash: signature, snap: 1, av: avatarDone ? 1 : 0 });
-            setStatus('— ' + name + ': обновлён', 'ok');
+            await writeMarker(pageId, { kind: 'persona', hash: signature, snap: 1, av: avatarDone ? 1 : 0, avatar });
+            setStatus('— ' + name + ': обновлён' + (page ? '' : ' (новая страница)'), 'ok');
             ok++;
         } catch (err) {
             failed++;
@@ -1133,7 +1559,8 @@ function chatBlocksFrom(list, from, to) {
 }
 
 async function syncChatFile(character, file, settings) {
-    const title = (character.name || 'Unnamed') + ' — ' + file.file_id;
+    const fileName = chatFileName(file);
+    const title = (character.name || 'Unnamed') + ' — ' + fileName;
     const messages = await readChat(character, file);
     const list = messages.filter(function (message) {
         return message && typeof message.mes === 'string' && message.mes.trim().length > 0;
@@ -1146,6 +1573,7 @@ async function syncChatFile(character, file, settings) {
     const existing = await findPageByTitle(settings.chatsDb, title);
     let pageId = existing ? existing.id : null;
     let from = 0;
+    let windowStart = 0;
 
     if (pageId) {
         const marker = settings.rewriteChats ? null : readMarker(existing);
@@ -1157,17 +1585,20 @@ async function syncChatFile(character, file, settings) {
                 }
                 from = cursor + 1;
             }
+            windowStart = Number.isFinite(Number(marker.start)) ? Math.max(0, Number(marker.start)) : 0;
         }
 
         if (settings.rewriteChats || from === 0) {
             await clearPage(pageId);
             from = settings.msgLimit > 0 ? Math.max(0, list.length - settings.msgLimit) : 0;
+            windowStart = from;
         } else if (settings.msgLimit > 0) {
             from = Math.max(from, list.length - settings.msgLimit);
         }
     } else {
         pageId = await createPage(settings.chatsDb, title);
         from = settings.msgLimit > 0 ? Math.max(0, list.length - settings.msgLimit) : 0;
+        windowStart = from;
     }
 
     const blocks = chatBlocksFrom(list, from, list.length);
@@ -1177,7 +1608,29 @@ async function syncChatFile(character, file, settings) {
         appended = list.length - from;
     }
 
-    await writeMarker(pageId, { kind: 'chat', cursor: list.length - 1 });
+    // Machine-readable copy of exactly what the page shows, so the chat can be
+    // pulled back without guessing roles from the text.
+    const snapshotMessages = list.slice(windowStart, list.length).map(function (message) {
+        return {
+            name: message.name || '',
+            is_user: Boolean(message.is_user),
+            is_system: Boolean(message.is_system),
+            mes: message.mes,
+            send_date: message.send_date || '',
+        };
+    });
+
+    await replaceSnapshot(pageId, 'chat', {
+        name: character.name || title,
+        character: character.avatar,
+        characterName: character.name,
+        file: fileName,
+        total: list.length,
+        truncated: windowStart > 0,
+        messages: snapshotMessages,
+    });
+
+    await writeMarker(pageId, { kind: 'chat', cursor: list.length - 1, start: windowStart });
     return { status: 'updated', appended, total: list.length, title };
 }
 
@@ -1207,7 +1660,7 @@ async function syncChats() {
         }
 
         chats.sort(function (a, b) {
-            return String(b.file_id).localeCompare(String(a.file_id));
+            return chatFileName(b).localeCompare(chatFileName(a));
         });
         const selected = chats.slice(0, Math.max(1, settings.chatLimit));
 
@@ -1220,6 +1673,9 @@ async function syncChats() {
                 } else if (result.status === 'updated') {
                     setStatus('— ' + result.title + ': +' + result.appended + ' сообщений (всего ' + result.total + ')', 'ok');
                     ok++;
+                } else {
+                    setStatus('— ' + result.title + ': нет текста, пропуск', 'muted');
+                    skipped++;
                 }
             } catch (err) {
                 failed++;
@@ -1426,6 +1882,7 @@ const DB_MATCH_KEYS = {
 };
 
 let databaseListCache = null;
+let panelApi = null;
 
 function normalizeTitle(value) {
     return String(value == null ? '' : value)
@@ -1558,10 +2015,85 @@ async function findDatabasesByTitle() {
         }
 
         if (notFound) {
-            setStatus('🔍 Недостающие базы можно создать кнопкой «Создать недостающие базы».', 'muted');
+            setStatus('🔍 Видимые интеграции базы: ' + databases.map(function (db) {
+                return (db.title || 'без названия') + ' · ' + shortId(db.id);
+            }).join(' | '), 'muted');
+            setStatus('🔍 Недостающие базы можно выбрать вручную в списке или создать кнопкой «Создать недостающие базы».', 'muted');
         }
     } catch (err) {
         setStatus('🔍 Поиск: ' + err.message, 'error');
+    } finally {
+        setBusy(false);
+    }
+}
+
+
+/**
+ * Explicit database picker: the integration can see these databases, pick one.
+ * No guessing by title — that silently failed on renamed/duplicated bases.
+ */
+const DB_SELECT_IDS = {
+    lorebooks: '#ls_select_lorebooks',
+    characters: '#ls_select_characters',
+    personas: '#ls_select_personas',
+    chats: '#ls_select_chats',
+};
+
+function dbOptionLabel(db) {
+    const title = db.title || t('dbUntitled');
+    return title + ' · ' + shortId(db.id);
+}
+
+function fillDatabaseSelects(databases) {
+    const settings = getSettings();
+
+    for (const category of Object.keys(DB_KEYS)) {
+        const select = jQuery(DB_SELECT_IDS[category]);
+        if (!select.length) {
+            continue;
+        }
+
+        const current = settings[DB_KEYS[category]] || '';
+        select.empty();
+        jQuery('<option>').val('').text(t('dbNotPicked')).appendTo(select);
+
+        for (const db of databases) {
+            jQuery('<option>').val(db.id).text(dbOptionLabel(db)).appendTo(select);
+        }
+
+        if (current && !databases.some(function (db) { return db.id === current; })) {
+            jQuery('<option>').val(current).text(t('dbUnavailable').replace('{id}', shortId(current))).appendTo(select);
+        }
+
+        select.val(current);
+    }
+}
+
+async function refreshDatabaseOptions(options = {}) {
+    const settings = getSettings();
+    if (!settings.token) {
+        if (!options.silent) {
+            setStatus(t('dbNeedToken'), 'error');
+        }
+        return;
+    }
+
+    setBusy(true);
+    try {
+        databaseListCache = null;
+        const databases = await listAllDatabases();
+        fillDatabaseSelects(databases);
+
+        if (!options.silent) {
+            setStatus(t('dbListLoaded').replace('{n}', databases.length), 'ok');
+            if (!databases.length) {
+                setStatus(t('dbListEmpty'), 'error');
+            }
+        }
+    } catch (err) {
+        if (!options.silent) {
+            setStatus(t('dbListFailed') + err.message, 'error');
+        }
     } finally {
         setBusy(false);
     }
@@ -1944,7 +2476,7 @@ async function createCharacterFromPage(page, name, fields) {
 
     const response = await fetch('/api/characters/create', {
         method: 'POST',
-        headers: getRequestHeaders({ omitContentType: true }),
+        headers: formHeaders(),
         body: form,
     });
     if (!response.ok) {
@@ -2087,7 +2619,7 @@ async function uploadPersonaAvatar(fileName, blob) {
 
     const response = await fetch('/api/avatars/upload', {
         method: 'POST',
-        headers: getRequestHeaders({ omitContentType: true }),
+        headers: formHeaders(),
         body: form,
     });
     if (!response.ok) {
@@ -2111,9 +2643,81 @@ async function restorePersonas() {
     const personas = powerUser.personas;
     const descriptions = powerUser.persona_descriptions;
 
-    const byName = {};
+    const byNameList = new Map();
     for (const avatar of Object.keys(personas)) {
-        byName[normalizeTitle(personas[avatar])] = { avatar, name: personas[avatar] };
+        const key = normalizeTitle(personas[avatar]);
+        if (!byNameList.has(key)) {
+            byNameList.set(key, []);
+        }
+        byNameList.get(key).push({ avatar, name: personas[avatar] });
+    }
+    const claimed = new Set();
+
+    /**
+     * The most reliable link is the Notion page itself: an imported persona
+     * remembers where it came from, so re-imports never duplicate it.
+     */
+    function findByPageId(pageId) {
+        for (const avatar of Object.keys(personas)) {
+            if (claimed.has(avatar)) {
+                continue;
+            }
+            const info = descriptions[avatar] || {};
+            if (info.ls_page_id && info.ls_page_id === pageId) {
+                return { avatar, name: personas[avatar] };
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Two Notion pages can describe the same persona (a copied page). Only the
+     * first one is imported, the rest are reported as duplicates.
+     */
+    function findDuplicateInRun(name, parsed) {
+        const wanted = String(parsed.description || '').trim();
+        if (!wanted) {
+            return null;
+        }
+        const list = byNameList.get(normalizeTitle(name)) || [];
+        return list.find(function (item) {
+            return claimed.has(item.avatar)
+                && String((descriptions[item.avatar] || {}).description || '').trim() === wanted;
+        }) || null;
+    }
+
+    /**
+     * Same display name is normal ("Селена" with two bios), so a candidate is
+     * the same persona only if the description or the avatar file matches.
+     */
+    function pickExisting(name, parsed) {        const key = normalizeTitle(name);
+        const candidates = (byNameList.get(key) || []).filter(function (item) {
+            return !claimed.has(item.avatar);
+        });
+        if (!candidates.length) {
+            return null;
+        }
+
+        const wanted = String(parsed.description || '').trim();
+        if (wanted) {
+            const byDescription = candidates.find(function (item) {
+                return String((descriptions[item.avatar] || {}).description || '').trim() === wanted;
+            });
+            if (byDescription) {
+                return byDescription;
+            }
+        }
+
+        if (parsed.avatar) {
+            const byAvatar = candidates.find(function (item) {
+                return item.avatar === parsed.avatar;
+            });
+            if (byAvatar) {
+                return byAvatar;
+            }
+        }
+
+        return null;
     }
 
     let ok = 0;
@@ -2127,20 +2731,50 @@ async function restorePersonas() {
             const blocks = snapshot ? [] : await listChildBlocks(page.id);
             const parsed = personaFromSnapshot(snapshot, blocks);
             const name = (snapshot && snapshot.name) || title;
-            const existing = byName[normalizeTitle(name)];
+
+            if (findDuplicateInRun(name, parsed)) {
+                setStatus('⬇ ' + name + ': такая персона уже восстановлена из другой страницы — пропуск', 'muted');
+                skipped++;
+                continue;
+            }
+
+            const existing = findByPageId(page.id) || pickExisting(name, parsed);
 
             if (existing && !settings.importOverwrite) {
                 const current = descriptions[existing.avatar] || {};
                 if (String(current.description || '').trim()) {
-                    setStatus('⬇ ' + name + ': уже есть, пропуск', 'muted');
+                    claimed.add(existing.avatar);
+                    setStatus('⬇ ' + name + ': персона уже есть — пропуск (включи «перезаписывать существующее», чтобы подтянуть из Notion)', 'muted');
                     skipped++;
                     continue;
                 }
             }
 
-            let avatarFile = parsed.avatar || (existing && existing.avatar) || (safeFileName(name) + '.png');
-            const exists = await fileExists('/User%20Avatars/' + encodeURIComponent(avatarFile));
+            // The avatar file is the persona key: never let a different persona
+            // take over an occupied one, or names and descriptions get clobbered.
+            let targetFile = existing ? existing.avatar : '';
 
+            if (!targetFile) {
+                const base = safeFileName(name);
+                let candidate = base + '.png';
+                let index = 2;
+                for (;;) {
+                    const taken = Boolean(personas[candidate]);
+                    const onDisk = await fileExists('/User%20Avatars/' + encodeURIComponent(candidate));
+                    if (!taken && !onDisk) {
+                        break;
+                    }
+                    candidate = base + ' (' + index + ').png';
+                    index++;
+                    if (index > 50) {
+                        candidate = base + '-' + Date.now() + '.png';
+                        break;
+                    }
+                }
+                targetFile = candidate;
+            }
+
+            const exists = await fileExists('/User%20Avatars/' + encodeURIComponent(targetFile));
             if (!exists) {
                 const blob = await notionCoverBlob(page.id);
                 if (!blob) {
@@ -2148,16 +2782,37 @@ async function restorePersonas() {
                     skipped++;
                     continue;
                 }
-                await uploadPersonaAvatar(avatarFile, blob);
+                await uploadPersonaAvatar(targetFile, blob);
+            } else if (settings.importOverwrite && existing) {
+                // Overwrite means "take the Notion version", including its picture.
+                const blob = await notionCoverBlob(page.id);
+                if (blob) {
+                    await uploadPersonaAvatar(targetFile, blob);
+                }
             }
 
-            const targetFile = (existing && existing.avatar) || avatarFile;
+            const occupied = personas[targetFile] && normalizeTitle(personas[targetFile]) !== normalizeTitle(name);
+            if (occupied && !settings.importOverwrite) {
+                setStatus('⬇ ' + name + ': аватар занят другой персоной — пропуск', 'muted');
+                skipped++;
+                continue;
+            }
+
             personas[targetFile] = name;
             descriptions[targetFile] = Object.assign({}, descriptions[targetFile] || {}, {
                 description: parsed.description || '',
                 title: name,
                 position: 0,
+                ls_page_id: page.id,
             });
+            claimed.add(targetFile);
+
+            const nameKey = normalizeTitle(name);
+            const list = byNameList.get(nameKey) || [];
+            if (!list.some(function (item) { return item.avatar === targetFile; })) {
+                list.push({ avatar: targetFile, name });
+                byNameList.set(nameKey, list);
+            }
 
             setStatus('⬇ ' + name + ': персона ' + (existing ? 'обновлена' : 'добавлена'), 'ok');
             ok++;
@@ -2177,6 +2832,138 @@ async function restorePersonas() {
             }
         } catch (err) {
             setStatus('⬇ Персоны добавлены, но настройки не записались: ' + err.message, 'error');
+        }
+    }
+
+    return { ok, failed, skipped };
+}
+
+/**
+ * Rebuild messages from a chat page when there is no machine-readable snapshot.
+ * Role comes from the speaker name, which is a guess — the snapshot path is exact.
+ */
+function messagesFromChatBlocks(blocks, characterName) {
+    const messages = [];
+    for (const block of blocks) {
+        if (block.type === 'code' && block.text.startsWith(SNAPSHOT_PREFIX)) {
+            continue;
+        }
+        if (block.type !== 'paragraph') {
+            continue;
+        }
+        const text = String(block.text || '');
+        if (!text.trim()) {
+            continue;
+        }
+        if (/^Показаны последние \d+ из \d+/.test(text)) {
+            continue;
+        }
+        const separator = text.indexOf(': ');
+        if (separator <= 0) {
+            messages.push({ name: 'System', is_user: false, is_system: false, mes: text, send_date: '' });
+            continue;
+        }
+        const speaker = text.slice(0, separator);
+        messages.push({
+            name: speaker,
+            is_user: speaker !== characterName,
+            is_system: false,
+            mes: text.slice(separator + 2),
+            send_date: '',
+        });
+    }
+    return messages;
+}
+
+async function restoreChats() {
+    const settings = getSettings();
+    const pages = await listDatabasePages(settings.chatsDb);
+    const characters = new Map();
+    for (const character of await listServerCharacters()) {
+        if (character && character.name) {
+            characters.set(character.name, character);
+        }
+    }
+
+    function findCharacter(name) {
+        if (characters.has(name)) {
+            return characters.get(name);
+        }
+        const wanted = normalizeTitle(name);
+        for (const [key, character] of characters) {
+            if (normalizeTitle(key) === wanted) {
+                return character;
+            }
+        }
+        return null;
+    }
+
+    let ok = 0;
+    let failed = 0;
+    let skipped = 0;
+
+    for (const page of pages) {
+        const title = pageTitle(page);
+        try {
+            const separator = title.lastIndexOf(' — ');
+            const characterName = separator > 0 ? title.slice(0, separator) : title;
+            const fileName = (separator > 0 ? title.slice(separator + 3) : 'chat').replace(/\.jsonl$/i, '');
+            const character = findCharacter(characterName);
+
+            if (!character) {
+                skipped++;
+                setStatus('⬇ ' + title + ': персонаж не найден в Таверне — пропуск', 'muted');
+                continue;
+            }
+
+            const existing = await listCharacterChats(character);
+            const already = existing.some(function (chat) {
+                return String(chat.file_name).replace(/\.jsonl$/i, '') === fileName;
+            });
+
+            if (already && !settings.importOverwrite) {
+                skipped++;
+                setStatus('⬇ ' + title + ': чат уже есть — пропуск (включи «перезаписывать существующее»)', 'muted');
+                continue;
+            }
+
+            const snapshot = await readSnapshot(page.id);
+            let messages = [];
+            let source = 'snapshot';
+
+            if (snapshot && snapshot.kind === 'chat' && Array.isArray(snapshot.messages) && snapshot.messages.length) {
+                messages = snapshot.messages;
+            } else {
+                messages = messagesFromChatBlocks(await listChildBlocks(page.id), characterName);
+                source = 'text';
+            }
+
+            if (!messages.length) {
+                skipped++;
+                setStatus('⬇ ' + title + ': в странице нет сообщений — пропуск', 'muted');
+                continue;
+            }
+
+            const response = await fetch('/api/chats/save', {
+                method: 'POST',
+                headers: getRequestHeaders(),
+                body: JSON.stringify({
+                    avatar_url: character.avatar,
+                    file_name: fileName,
+                    chat: messages,
+                    force: true,
+                }),
+            });
+            if (!response.ok) {
+                throw new Error('chats/save: HTTP ' + response.status);
+            }
+
+            ok++;
+            setStatus('⬇ ' + title + ': ' + messages.length + ' сообщений'
+                + (source === 'text' ? ' (собрано из текста страницы)' : ''), 'ok');
+        } catch (err) {
+            failed++;
+            setStatus('⬇ ' + title + ': ' + err.message, 'error');
         }
     }
 
@@ -2205,10 +2992,22 @@ async function runImport(category) {
             result = await restoreLorebooks();
         } else if (category === 'characters') {
             result = await restoreCharacters();
+        } else if (category === 'chats') {
+            result = await restoreChats();
         } else {
             result = await restorePersonas();
         }
-        setStatus('⬇ Импорт завершён: ' + summaryLine(result), result.failed > 0 ? 'error' : 'ok');
+        const parts = [result.ok + ' восстановлено'];
+        if (result.skipped) {
+            parts.push(result.skipped + ' пропущено');
+        }
+        if (result.failed) {
+            parts.push(result.failed + ' ошибок');
+        }
+        setStatus('⬇ Импорт завершён: ' + parts.join(', '), result.failed > 0 ? 'error' : 'ok');
+        if (result.skipped && !settings.importOverwrite) {
+            setStatus('⬇ Пропущено то, что уже есть в Таверне. Включи «перезаписывать существующее», чтобы заменить.', 'muted');
+        }
         setStatus('⟳ Обновите страницу Таверны (F5), чтобы увидеть изменения.', 'muted');
     } catch (err) {
         setStatus('⬇ Импорт: ' + err.message, 'error');
@@ -2595,6 +3394,10 @@ function bindUi() {
         runImport('personas');
     });
 
+    jQuery('#ls_restore_chats').on('click', function () {
+        runImport('chats');
+    });
+
     jQuery('#ls_export_chats')
         .prop('checked', Boolean(settings.exportChats))
         .on('change', function () {
@@ -2610,6 +3413,20 @@ function bindUi() {
     jQuery('#ls_sync_all').on('click', syncAll);
     jQuery('#ls_create_dbs').on('click', createMissingDatabases);
     jQuery('#ls_find_dbs').on('click', findDatabasesByTitle);
+    jQuery('#ls_refresh_dbs').on('click', function () {
+        refreshDatabaseOptions();
+    });
+
+    jQuery('.ls-db-select').on('change', function () {
+        const category = String(jQuery(this).attr('data-dbcat') || '');
+        if (!DB_KEYS[category]) {
+            return;
+        }
+        settings[DB_KEYS[category]] = String(jQuery(this).val() || '');
+        setDbField(category, settings[DB_KEYS[category]]);
+        persist();
+        setStatus(CAT_LABELS[category] + ': ' + (settings[DB_KEYS[category]] || t('dbNotPicked')), 'muted');
+    });
 
     jQuery('#ls_version').text('v' + EXT_VERSION);
 
@@ -2640,6 +3457,25 @@ if (eventSource && event_types && event_types.MESSAGE_RECEIVED) {
     eventSource.on(event_types.MESSAGE_RECEIVED, autoSyncTick);
 }
 
+/**
+ * Vault restore writes through the SillyTavern API, so the in-memory lists
+ * have to be re-read afterwards.
+ */
+async function refreshAfterRestore() {
+    const context = getContext();
+    try {
+        if (typeof context.getCharacters === 'function') {
+            await context.getCharacters();
+        }
+        if (typeof context.updateWorldInfoList === 'function') {
+            await context.updateWorldInfoList();
+        }
+    } catch (err) {
+        console.warn('Lorebook Sync: refresh after restore failed', err);
+    }
+    setStatus('Если список персонажей не обновился — перезагрузи страницу (F5).', 'muted');
+}
+
 jQuery(async function () {
     try {
         const html = await getContext().renderExtensionTemplateAsync(
@@ -2647,7 +3483,33 @@ jQuery(async function () {
             'settings',
         );
         jQuery('#extensions_settings2').append(html);
+        if (healSettingsFromMirror(getSettings())) {
+            persist();
+        }
         bindUi();
+        panelApi = initPanel({
+            t,
+            onOpen: function () {
+                refreshDatabaseOptions({ silent: true });
+            },
+        });
+        const vaultApi = initVaultUi({
+            t,
+            version: EXT_VERSION,
+            status: setStatus,
+            progress: setProgress,
+            busy: setBusy,
+            afterRestore: refreshAfterRestore,
+        });
+        initTelegramUi({
+            t,
+            status: setStatus,
+            progress: setProgress,
+            busy: setBusy,
+            getSettings,
+            persist,
+            buildBackup: vaultApi && vaultApi.buildBackup,
+        });
         setStatus('Lorebook Sync v' + EXT_VERSION + ': готов', 'muted');
         console.log('Lorebook Sync: ready v' + EXT_VERSION);
         autoFillMissingDatabases();
