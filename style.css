@@ -213,6 +213,54 @@
     margin-bottom: 4px;
 }
 
+/* темы рисуют чекбоксы большими ромбами (особенно на телефоне) — здесь свой компактный вид */
+.lorebook-sync-settings .checkbox_label {
+    display: inline-flex !important;
+    flex-direction: row !important;
+    align-items: center;
+    gap: 6px;
+}
+
+.lorebook-sync-settings input[type="checkbox"] {
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    display: inline-block;
+    width: 15px !important;
+    height: 15px !important;
+    min-width: 15px !important;
+    min-height: 15px !important;
+    flex: 0 0 auto;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 1px solid rgba(180, 170, 255, 0.55) !important;
+    border-radius: 4px !important;
+    background: rgba(255, 255, 255, 0.05) !important;
+    box-shadow: none !important;
+    transform: none !important;
+    filter: none !important;
+    opacity: 1 !important;
+    position: relative;
+}
+
+.lorebook-sync-settings input[type="checkbox"]::before,
+.lorebook-sync-settings input[type="checkbox"]::after {
+    display: none !important;
+    content: none !important;
+}
+
+.lorebook-sync-settings input[type="checkbox"]:checked {
+    background: #b4aaff !important;
+    border-color: rgba(210, 200, 255, 0.95) !important;
+}
+
+.lorebook-sync-settings input[type="checkbox"]:checked::after {
+    display: block !important;
+    content: '' !important;
+    position: absolute;
+    inset: 0;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3.2L13 5' fill='none' stroke='%2317141f' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px 12px no-repeat !important;
+}
+
 .lorebook-sync-settings .ls-vault-hint {
     font-size: 11px;
     opacity: 0.6;
@@ -382,6 +430,10 @@ body.ls-panel-open {
 .ls-panel {
     position: fixed;
     inset: 0;
+    /* html в мобильной теме получает perspective — тогда inset:0 даёт нулевую высоту */
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
     z-index: 30000;
     display: none;
     align-items: center;
@@ -399,6 +451,7 @@ body.ls-panel-open {
     isolation: isolate;
     width: min(800px, 94vw);
     max-height: 88vh;
+    max-height: 88dvh;
     display: flex;
     flex-direction: column;
     background: #17141f;
@@ -495,6 +548,42 @@ body.ls-panel-open {
 .ls-panel .ls-panel-tab-icon {
     font-size: 13px;
     line-height: 1;
+}
+
+/* на телефоне вкладки — одна горизонтальная лента, а не столбик */
+@media (max-width: 640px) {
+    .ls-panel .ls-panel-head {
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 8px 10px;
+    }
+
+    .ls-panel .ls-panel-head-right {
+        margin-left: auto;
+    }
+
+    .ls-panel .ls-panel-tabs {
+        order: 3;
+        flex: 1 0 100%;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding-bottom: 2px;
+        scrollbar-width: none;
+    }
+
+    .ls-panel .ls-panel-tabs::-webkit-scrollbar {
+        display: none;
+    }
+
+    .ls-panel .ls-panel-tab {
+        flex: 0 0 auto;
+        white-space: nowrap;
+        padding: 3px 8px;
+    }
+
+    .ls-panel .ls-panel-body {
+        padding: 10px 10px;
+    }
 }
 
 .ls-panel .ls-panel-head-right {
