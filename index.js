@@ -12,7 +12,7 @@ import { initTelegramUi } from './vault/telegram.js';
 import { initPanel } from './panel.js';
 
 const MODULE_NAME = 'lorebook-sync';
-const EXT_VERSION = '0.12.3';
+const EXT_VERSION = '0.12.4';
 
 console.info('Lorebook Sync v' + EXT_VERSION + ' loaded');
 const NOTION_API = 'https://api.notion.com/v1';
@@ -753,9 +753,18 @@ async function ensureSyncProperty(databaseId) {
     syncPropertyCache[databaseId] = true;
 }
 
+function markerValue(text) {
+    try {
+        return decodeURIComponent(text);
+    } catch (err) {
+        return text;
+    }
+}
+
 function encodeMarker(data) {
+    // Values can contain spaces (avatar files), so they are URL-encoded.
     return '⟦ls:v1 ' + Object.keys(data).map(function (key) {
-        return key + '=' + data[key];
+        return key + '=' + encodeURIComponent(data[key]);
     }).join(' ') + '⟧';
 }
 
@@ -768,7 +777,7 @@ function parseMarker(text) {
     for (const pair of match[1].split(/\s+/)) {
         const eq = pair.indexOf('=');
         if (eq > 0) {
-            result[pair.slice(0, eq)] = pair.slice(eq + 1);
+            result[pair.slice(0, eq)] = markerValue(pair.slice(eq + 1));
         }
     }
     return result;
@@ -824,6 +833,9 @@ function summaryLine(result) {
 }
 
 const SNAPSHOT_PREFIX = '⟦ls-snapshot:v1 ';
+const SNAPSHOT_TERMINATOR = '⟧';
+// Notion allows 100 rich_text parts per block and richText() splits at 1900 chars.
+const SNAPSHOT_PART_CHARS = 1900 * 100 - 200; // the prefix counts as a part
 
 const CHARACTER_FIELDS = [
     'description',
@@ -836,20 +848,26 @@ const CHARACTER_FIELDS = [
     'post_history_instructions',
 ];
 
+/** Splits one snapshot text into code blocks that Notion accepts. */
+function snapshotBlocks(encoded) {
+    const blocks = [];
+    for (let index = 0; index < encoded.length; index += SNAPSHOT_PART_CHARS) {
+        const part = encoded.slice(index, index + SNAPSHOT_PART_CHARS);
+        blocks.push({
+            object: 'block',
+            type: 'code',
+            code: { language: 'json', rich_text: richText(SNAPSHOT_PREFIX + part) },
+        });
+    }
+    return blocks;
+}
+
 function snapshotBlock(kind, payload) {
     const data = { kind };
     for (const key of Object.keys(payload || {})) {
         data[key] = payload[key];
     }
-    const text = SNAPSHOT_PREFIX + JSON.stringify(data) + '⟧';
-    return {
-        object: 'block',
-        type: 'code',
-        code: {
-            language: 'json',
-            rich_text: richText(text),
-        },
-    };
+    return snapshotBlocks(JSON.stringify(data) + SNAPSHOT_TERMINATOR);
 }
 
 function bytesToBase64(bytes) {
@@ -889,12 +907,7 @@ async function packedSnapshotBlock(kind, payload) {
         const bytes = new TextEncoder().encode(JSON.stringify(data));
         const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));
         const buffer = new Uint8Array(await new Response(stream).arrayBuffer());
-        const text = SNAPSHOT_PREFIX + 'Z' + bytesToBase64(buffer) + '⟧';
-        return {
-            object: 'block',
-            type: 'code',
-            code: { language: 'json', rich_text: richText(text) },
-        };
+        return snapshotBlocks('Z' + bytesToBase64(buffer) + SNAPSHOT_TERMINATOR);
     } catch (err) {
         console.warn('Lorebook Sync: snapshot compression failed', err);
         return snapshotBlock(kind, payload);
@@ -926,35 +939,36 @@ async function listChildBlocks(pageId) {
 
 async function readSnapshot(pageId) {
     const blocks = await listChildBlocks(pageId);
-    for (const block of blocks) {
-        if (block.type !== 'code' || !block.text.startsWith(SNAPSHOT_PREFIX)) {
-            continue;
-        }
-        const end = block.text.lastIndexOf('⟧');
-        if (end < SNAPSHOT_PREFIX.length) {
-            continue;
-        }
-        const body = block.text.slice(SNAPSHOT_PREFIX.length, end);
+    // A big snapshot is stored across several code blocks; they are read in document order.
+    const parts = blocks
+        .filter(function (block) { return block.type === 'code' && block.text.startsWith(SNAPSHOT_PREFIX); })
+        .map(function (block) { return block.text.slice(SNAPSHOT_PREFIX.length); });
 
-        if (body.startsWith('Z')) {
-            try {
-                const bytes = base64ToBytes(body.slice(1));
-                const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-                const text = await new Response(stream).text();
-                return JSON.parse(text);
-            } catch (err) {
-                console.warn('Lorebook Sync: snapshot unpack failed', err);
-                return null;
-            }
-        }
+    if (parts.length === 0) {
+        return null;
+    }
 
+    const joined = parts.join('');
+    const end = joined.lastIndexOf(SNAPSHOT_TERMINATOR);
+    const body = joined.slice(0, end < 0 ? joined.length : end);
+
+    if (body.startsWith('Z')) {
         try {
-            return JSON.parse(body);
+            const bytes = base64ToBytes(body.slice(1));
+            const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+            const text = await new Response(stream).text();
+            return JSON.parse(text);
         } catch (err) {
+            console.warn('Lorebook Sync: snapshot unpack failed', err);
             return null;
         }
     }
-    return null;
+
+    try {
+        return JSON.parse(body);
+    } catch (err) {
+        return null;
+    }
 }
 
 /**
@@ -972,7 +986,7 @@ async function replaceSnapshot(pageId, kind, payload) {
             }
         }
     }
-    await appendBlocks(pageId, [await packedSnapshotBlock(kind, payload)]);
+    await appendBlocks(pageId, await packedSnapshotBlock(kind, payload));
 }
 
 async function listDatabasePages(databaseId) {
@@ -1356,7 +1370,7 @@ async function syncLorebooks() {
             }
 
             const pageId = await upsertPage(settings.lorebooksDb, book.name, blocks);
-            await appendBlocks(pageId, [snapshotBlock('lorebook', { name: book.name, entries })]);
+            await appendBlocks(pageId, snapshotBlock('lorebook', { name: book.name, entries }));
             await writeMarker(pageId, { kind: 'lorebook', hash: signature, snap: 1 });
             setStatus('— ' + book.name + ': ' + count + ' записей', 'ok');
             ok++;
@@ -1376,6 +1390,31 @@ async function syncCharacters() {
     const characters = getContext().characters || [];
     setStatus('Персонажи: найдено ' + characters.length, 'info');
 
+    // Two cards can share a name (Kian, Майкл Крист), so the page identity is the avatar file.
+    const pages = await listDatabasePages(settings.charactersDb);
+    const byAvatar = new Map();
+    const used = new Set();
+    const titles = new Set();
+
+    for (const page of pages) {
+        titles.add(normalizeTitle(pageTitle(page)));
+        const marker = readMarker(page);
+        if (marker && marker.avatar) {
+            byAvatar.set(marker.avatar, page);
+        }
+    }
+
+    function uniqueTitle(name) {
+        let title = name;
+        let index = 2;
+        while (titles.has(normalizeTitle(title))) {
+            title = name + ' (' + index + ')';
+            index++;
+        }
+        titles.add(normalizeTitle(title));
+        return title;
+    }
+
     let ok = 0;
     let failed = 0;
     let skipped = 0;
@@ -1383,13 +1422,26 @@ async function syncCharacters() {
     for (const character of characters) {
         try {
             const name = character.name || 'Unnamed';
+            const avatar = character.avatar || '';
             const blocks = characterBlocks(character);
             const signature = hashString(JSON.stringify(blocks));
 
-            const existing = await findPageByTitle(settings.charactersDb, name);
+            let existing = byAvatar.get(avatar) || null;
+            if (!existing) {
+                // Older markers stored the avatar raw, so a name with a space broke them.
+                const legacy = pages.find(function (candidate) {
+                    return !used.has(candidate.id) && normalizeTitle(pageTitle(candidate)) === normalizeTitle(name);
+                });
+                if (legacy) {
+                    existing = legacy;
+                }
+            }
+            if (existing) {
+                used.add(existing.id);
+            }
             const marker = existing ? readMarker(existing) : null;
             const unchanged = Boolean(existing && marker && marker.kind === 'character'
-                && marker.hash === signature && marker.snap === '1');
+                && marker.hash === signature && marker.snap === '1' && marker.avatar === avatar);
             const needsAvatar = Boolean(settings.uploadAvatars && (!marker || marker.av !== '1'));
 
             if (unchanged && !needsAvatar) {
@@ -1401,19 +1453,27 @@ async function syncCharacters() {
             if (unchanged && needsAvatar) {
                 const done = await applyAvatar(existing.id, avatarUrlForCharacter(character), name);
                 if (done) {
-                    await writeMarker(existing.id, { kind: 'character', hash: signature, snap: 1, av: 1 });
+                    await writeMarker(existing.id, { kind: 'character', hash: signature, snap: 1, av: 1, avatar });
                 }
                 setStatus('— ' + name + ': контент без изменений', 'muted');
                 skipped++;
                 continue;
             }
 
-            const pageId = await upsertPage(settings.charactersDb, name, blocks);
+            let pageId;
+            if (existing) {
+                pageId = existing.id;
+                await clearPage(pageId);
+                await appendBlocks(pageId, blocks);
+            } else {
+                pageId = await createPage(settings.charactersDb, uniqueTitle(name));
+                await appendBlocks(pageId, blocks);
+            }
             const fields = {};
             for (const field of CHARACTER_FIELDS) {
                 fields[field] = character[field] == null ? '' : character[field];
             }
-            await appendBlocks(pageId, [snapshotBlock('character', { name, fields })]);
+            await appendBlocks(pageId, snapshotBlock('character', { name, avatar, fields }));
 
             let avatarDone = false;
             if (settings.uploadAvatars) {
@@ -1425,8 +1485,9 @@ async function syncCharacters() {
                 hash: signature,
                 snap: 1,
                 av: avatarDone ? 1 : 0,
+                avatar,
             });
-            setStatus('— ' + name + ': обновлён', 'ok');
+            setStatus('— ' + name + ': обновлён' + (existing ? '' : ' (новая страница)'), 'ok');
             ok++;
         } catch (err) {
             failed++;
@@ -1529,7 +1590,7 @@ async function syncPersonas() {
                 pageId = await createPage(settings.personasDb, uniqueTitle(name));
             }
             await appendBlocks(pageId, blocks);
-            await appendBlocks(pageId, [snapshotBlock('persona', { name, avatar, description: descriptions[avatar] || {} })]);
+            await appendBlocks(pageId, snapshotBlock('persona', { name, avatar, description: descriptions[avatar] || {} }));
 
             let avatarDone = false;
             if (settings.uploadAvatars) {
@@ -1732,6 +1793,7 @@ async function autoSyncTick() {
         setBusy(false);
     }
 }
+
 
 const SYNC_FUNCTIONS = {
     lorebooks: syncLorebooks,
