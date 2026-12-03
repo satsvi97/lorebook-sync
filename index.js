@@ -12,7 +12,7 @@ import { initTelegramUi } from './vault/telegram.js';
 import { initPanel } from './panel.js';
 
 const MODULE_NAME = 'lorebook-sync';
-const EXT_VERSION = '0.12.4';
+const EXT_VERSION = '0.12.5';
 
 console.info('Lorebook Sync v' + EXT_VERSION + ' loaded');
 const NOTION_API = 'https://api.notion.com/v1';
@@ -3578,4 +3578,15 @@ jQuery(async function () {
     } catch (err) {
         console.error('Lorebook Sync: failed to render settings', err);
     }
+
+    /* ✦ Selena's Hub — необязательная надстройка: без hub.js всё работает как обычно. */
+    try {
+        await import('./hub.js');
+        window.SelenaHub?.register({
+            id: 'lorebook-sync',
+            name: 'Lorebook Sync',
+            icon: '🕯',
+            description: 'Синхронизация лорбуков с Notion',
+        });
+    } catch (e) { /* хаб недоступен */ }
 });
