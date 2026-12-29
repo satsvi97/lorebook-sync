@@ -12,7 +12,7 @@ import { initTelegramUi } from './vault/telegram.js';
 import { initPanel } from './panel.js';
 
 const MODULE_NAME = 'lorebook-sync';
-const EXT_VERSION = '0.12.8';
+const EXT_VERSION = '0.12.9';
 
 console.info('Lorebook Sync v' + EXT_VERSION + ' loaded');
 const NOTION_API = 'https://api.notion.com/v1';
@@ -3579,7 +3579,9 @@ jQuery(async function () {
         console.error('Lorebook Sync: failed to render settings', err);
     }
 
-    /* ✦ Selena's Hub — необязательная надстройка: без hub.js всё работает как обычно. */
+    /* ✦ Selena's Hub — необязательная надстройка: без hub.js всё работает как обычно.
+       open() возвращает true только когда панель реально открылась — иначе хаб
+       сам покажет шторку с настройками расширения и клик не «проглотится». */
     try {
         await import('./hub.js');
         window.SelenaHub?.register({
@@ -3587,6 +3589,11 @@ jQuery(async function () {
             name: 'Lorebook Sync',
             icon: '🕯',
             description: 'Синхронизация лорбуков с Notion',
+            open: () => {
+                if (!panelApi || typeof panelApi.open !== 'function') return false;
+                panelApi.open('vault');
+                return true;
+            },
         });
     } catch (e) { /* хаб недоступен */ }
 });
