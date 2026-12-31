@@ -1002,3 +1002,32 @@ dialog.ls-panel[open] .ls-panel-card::after {
         transform: none !important;
     }
 }
+
+/* ---- 0.13.2: компактная карточка вместо раскрывающегося списка ---- */
+.lorebook-sync-settings.ls-teaser {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.lorebook-sync-settings .ls-teaser-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.lorebook-sync-settings .ls-teaser-head b { letter-spacing: 0.06em; font-size: 0.95em; }
+.lorebook-sync-settings .ls-teaser-head .ls-version { margin-left: 0; }
+.lorebook-sync-settings .ls-teaser-head .ls-langs { margin-left: auto; }
+.lorebook-sync-settings .ls-teaser-desc { display: block; opacity: 0.75; font-size: 0.82em; }
+.lorebook-sync-settings.ls-teaser .ls-hub { margin-top: 2px; }
+.lorebook-sync-settings.ls-teaser .ls-hub-open { padding: 6px 12px; border-radius: 9px; font-weight: 600; }
+.lorebook-sync-settings.ls-teaser .ls-hub-state:empty { min-height: 0; margin-top: 0; }
+
+/* пилюли языков в одну строку */
+.lorebook-sync-settings .ls-teaser-head .ls-langs {
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 2px;
+}

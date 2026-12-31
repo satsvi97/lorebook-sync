@@ -12,7 +12,7 @@ import { initTelegramUi } from './vault/telegram.js';
 import { initPanel } from './panel.js';
 
 const MODULE_NAME = 'lorebook-sync';
-const EXT_VERSION = '0.13.1';
+const EXT_VERSION = '0.13.2';
 
 console.info('Lorebook Sync v' + EXT_VERSION + ' loaded');
 const NOTION_API = 'https://api.notion.com/v1';

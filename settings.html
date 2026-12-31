@@ -1,28 +1,21 @@
-<div class="lorebook-sync-settings" data-selena-ext="lorebook-sync">
-    <div class="inline-drawer">
-        <div class="inline-drawer-toggle inline-drawer-header">
-            <b>✦ LOREBOOK SYNC ✦</b>
-            <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
+<div class="lorebook-sync-settings ls-teaser" data-selena-ext="lorebook-sync">
+    <div class="ls-teaser-head">
+        <b>✦ LOREBOOK SYNC ✦</b>
+        <span id="ls_version" class="ls-version" title="Версия расширения">v0.13.2</span>
+        <div class="ls-langs" role="group" aria-label="Language">
+            <button type="button" class="ls-lang" data-ls-lang="ru" title="Русский" aria-label="Русский">RU</button>
+            <button type="button" class="ls-lang" data-ls-lang="en" title="English" aria-label="English">EN</button>
+            <button type="button" class="ls-lang" data-ls-lang="uk" title="Українська" aria-label="Українська">UK</button>
+            <button type="button" class="ls-lang" data-ls-lang="sv" title="Svenska" aria-label="Svenska">SV</button>
         </div>
-        <div class="inline-drawer-content">
-            <small data-ls-i18n="desc">Локальный бэкап и синхронизация данных SillyTavern в Notion.</small>
+    </div>
+    <small class="ls-teaser-desc" data-ls-i18n="desc">Локальный бэкап и синхронизация данных SillyTavern в Notion.</small>
+    <div class="ls-hub">
+        <button type="button" id="ls_open_panel" class="menu_button ls-hub-open" data-ls-i18n="openPanel">Открыть панель</button>
+    </div>
+    <div id="ls_hub_state" class="ls-hub-state" aria-live="polite"></div>
 
-            <div class="ls-hub">
-                <button type="button" id="ls_open_panel" class="menu_button ls-hub-open" data-ls-i18n="openPanel">Открыть панель</button>
-                <div class="ls-right">
-                    <span id="ls_version" class="ls-version" title="Версия расширения">v0.13.0</span>
-                    <div class="ls-langs" role="group" aria-label="Language">
-                        <button type="button" class="ls-lang" data-ls-lang="ru" title="Русский" aria-label="Русский">RU</button>
-                        <button type="button" class="ls-lang" data-ls-lang="en" title="English" aria-label="English">EN</button>
-                        <button type="button" class="ls-lang" data-ls-lang="uk" title="Українська" aria-label="Українська">UK</button>
-                        <button type="button" class="ls-lang" data-ls-lang="sv" title="Svenska" aria-label="Svenska">SV</button>
-                    </div>
-                </div>
-            </div>
-
-            <div id="ls_hub_state" class="ls-hub-state" aria-live="polite"></div>
-
-            <div id="ls_panel_source" hidden>
+    <div id="ls_panel_source" hidden>
 
                 <!-- ============ VAULT ============ -->
                 <div class="ls-tab-pane" data-ls-tab="vault">
@@ -263,8 +256,6 @@
 
             </div>
 
-            <div id="ls_progress" class="ls-progress"></div>
-            <div id="ls_log" class="ls-log"></div>
-        </div>
-    </div>
+    <div id="ls_progress" class="ls-progress"></div>
+    <div id="ls_log" class="ls-log"></div>
 </div>
