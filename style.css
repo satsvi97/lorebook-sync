@@ -38,6 +38,8 @@
 .lorebook-sync-settings .ls-lang {
     padding: 1px 7px;
     border-radius: 999px;
+    font: inherit;
+    color: inherit;
     font-size: 9px;
     line-height: 1.5;
     letter-spacing: 0.08em;
@@ -47,10 +49,17 @@
     border: 1px solid rgba(255, 255, 255, 0.12);
     text-align: center;
     user-select: none;
+    transition: opacity var(--ls-dur-fast) ease, transform var(--ls-dur-base) var(--ls-ease-spring);
 }
 
 .lorebook-sync-settings .ls-lang:hover {
     opacity: 1;
+    transform: translateY(-1px);
+}
+
+.lorebook-sync-settings .ls-lang:active {
+    transform: scale(.9);
+    transition-duration: 90ms;
 }
 
 .lorebook-sync-settings .ls-lang.active {
@@ -171,24 +180,178 @@
     border-color: rgba(180, 170, 255, 0.8);
 }
 
+/* ---- motion-токены: только на своих контейнерах, не на :root ---- */
+.lorebook-sync-settings,
+.ls-panel {
+    --ls-dur-fast: 160ms;
+    --ls-dur-base: 260ms;
+    --ls-ease-out: cubic-bezier(.22, 1, .36, 1);
+    --ls-ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+}
+
+/* Кольцо → галочка: спиннер в шапке панели (место в раскладке не меняется) */
 .lorebook-sync-settings .ls-spinner {
-    display: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
     margin-left: 2px;
-    font-size: 14px;
-    line-height: 1;
     color: #b8b8ff;
-    transform-origin: 50% 50%;
-    animation: ls-spin 1.4s linear infinite;
-    text-shadow: 0 0 6px rgba(180, 170, 255, 0.6);
 }
 
-.lorebook-sync-settings .ls-spinner.visible {
-    display: inline-block;
+.ls-panel .ls-spinner svg {
+    width: 18px;
+    height: 18px;
+    overflow: visible;
+    display: block;
 }
 
-@keyframes ls-spin {
+.ls-panel .ls-spinner circle,
+.ls-panel .ls-spinner path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0;
+    transition: opacity 120ms ease;
+}
+
+.ls-panel .ls-spinner .ls-ring-track { opacity: .22; }
+.ls-panel .ls-spinner .ls-ring-arc { stroke-dasharray: 38 54; opacity: 0; }
+.ls-panel .ls-spinner .ls-ring-check,
+.ls-panel .ls-spinner .ls-ring-x { stroke-dasharray: 22; stroke-dashoffset: 22; }
+
+.ls-panel #ls_spinner[data-state="idle"] .ls-ring-track { opacity: 0; }
+.ls-panel #ls_spinner[data-state="busy"] .ls-ring-arc {
+    opacity: 1;
+    animation: ls-spinner-spin .85s linear infinite;
+    transform-origin: 12px 12px;
+}
+.ls-panel #ls_spinner[data-state="done"] .ls-ring-track { opacity: 0; }
+.ls-panel #ls_spinner[data-state="done"] .ls-ring-check {
+    opacity: 1;
+    stroke: #8fe3a8;
+    stroke-dashoffset: 0;
+    transition: opacity 120ms ease, stroke-dashoffset 240ms var(--ls-ease-out);
+}
+.ls-panel #ls_spinner[data-state="done"] svg { animation: ls-ico-pop 320ms var(--ls-ease-spring); }
+.ls-panel #ls_spinner[data-state="error"] .ls-ring-track { opacity: 0; }
+.ls-panel #ls_spinner[data-state="error"] .ls-ring-x {
+    opacity: 1;
+    stroke: #ff8a8a;
+    stroke-dashoffset: 0;
+    transition: opacity 120ms ease, stroke-dashoffset 240ms var(--ls-ease-out);
+}
+.ls-panel #ls_spinner[data-state="error"] svg { animation: ls-ico-shake 260ms ease; }
+
+@keyframes ls-spinner-spin {
     from { transform: rotate(0deg); }
     to { transform: rotate(360deg); }
+}
+
+@keyframes ls-ico-pop {
+    0% { transform: scale(.7); }
+    55% { transform: scale(1.18); }
+    100% { transform: scale(1); }
+}
+
+@keyframes ls-ico-shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-2px); }
+    75% { transform: translateX(2px); }
+}
+
+/* ---- кольцо → галочка на кнопках действий ---- */
+.ls-ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 13px;
+    height: 13px;
+    flex: 0 0 13px;
+    margin-right: 5px;
+    vertical-align: -2px;
+}
+
+.ls-ico svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    display: block;
+}
+
+.ls-ico circle,
+.ls-ico path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0;
+    transition: opacity 120ms ease;
+}
+
+.ls-ico .ls-ico-track { opacity: 0; }
+.ls-ico .ls-ico-arc { stroke-dasharray: 38 54; opacity: 0; }
+.ls-ico .ls-ico-check,
+.ls-ico .ls-ico-x { stroke-dasharray: 22; stroke-dashoffset: 22; }
+
+[data-ls-state="busy"] > .ls-ico .ls-ico-track { opacity: .25; }
+[data-ls-state="busy"] > .ls-ico .ls-ico-arc {
+    opacity: 1;
+    animation: ls-spinner-spin .85s linear infinite;
+    transform-origin: 12px 12px;
+}
+[data-ls-state="done"] > .ls-ico .ls-ico-arc,
+[data-ls-state="error"] > .ls-ico .ls-ico-arc { opacity: 0; }
+[data-ls-state="done"] > .ls-ico .ls-ico-check {
+    opacity: 1;
+    stroke: #8fe3a8;
+    stroke-dashoffset: 0;
+    transition: opacity 120ms ease, stroke-dashoffset 240ms var(--ls-ease-out);
+}
+[data-ls-state="done"] > .ls-ico { animation: ls-ico-pop 320ms var(--ls-ease-spring); }
+[data-ls-state="error"] > .ls-ico .ls-ico-x {
+    opacity: 1;
+    stroke: #ff8a8a;
+    stroke-dashoffset: 0;
+    transition: opacity 120ms ease, stroke-dashoffset 240ms var(--ls-ease-out);
+}
+[data-ls-state="error"] > .ls-ico { animation: ls-ico-shake 260ms ease; }
+
+/* кнопки-действия: squash & stretch + мягкие переходы */
+.lorebook-sync-settings .menu_button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform var(--ls-dur-base) var(--ls-ease-spring), opacity var(--ls-dur-fast) ease;
+}
+
+.lorebook-sync-settings .menu_button:hover {
+    transform: translateY(-1px);
+}
+
+.lorebook-sync-settings .menu_button:active {
+    transform: scale(.94, .9);
+    transition-duration: 90ms;
+}
+
+.lorebook-sync-settings .menu_button.disabled,
+.lorebook-sync-settings .menu_button[aria-disabled="true"] {
+    opacity: .55;
+    transform: none;
+    cursor: default;
+}
+
+.lorebook-sync-settings .menu_button:focus-visible,
+.lorebook-sync-settings button:focus-visible,
+.ls-panel .ls-panel-close:focus-visible,
+.ls-panel .ls-panel-tab:focus-visible {
+    outline: 2px solid rgba(180, 170, 255, 0.8);
+    outline-offset: 2px;
 }
 
 /* ---------------- Local vault ---------------- */
@@ -271,6 +434,31 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
+}
+
+.lorebook-sync-settings .ls-vault-search {
+    width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 6px;
+    background-color: rgba(0, 0, 0, 0.35);
+    color: #e6e6fa;
+    border: 1px solid rgba(180, 170, 255, 0.3);
+    border-radius: 6px;
+    color-scheme: dark;
+}
+
+.lorebook-sync-settings .ls-vault-row {
+    animation: ls-item-in 260ms var(--ls-ease-out) both;
+}
+
+.lorebook-sync-settings .ls-vault-row:nth-child(2) { animation-delay: 26ms; }
+.lorebook-sync-settings .ls-vault-row:nth-child(3) { animation-delay: 52ms; }
+.lorebook-sync-settings .ls-vault-row:nth-child(4) { animation-delay: 78ms; }
+.lorebook-sync-settings .ls-vault-row:nth-child(n+5) { animation-delay: 104ms; }
+
+@keyframes ls-item-in {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: none; }
 }
 
 .lorebook-sync-settings .ls-vault-row {
@@ -427,23 +615,41 @@ body.ls-panel-open {
     overflow: hidden;
 }
 
-.ls-panel {
-    position: fixed;
-    inset: 0;
-    /* html в мобильной теме получает perspective — тогда inset:0 даёт нулевую высоту */
-    width: 100%;
+/* панель — нативный <dialog>: фокус-трап, Esc, возврат фокуса */
+dialog.ls-panel {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    width: 100vw;
     height: 100vh;
     height: 100dvh;
-    z-index: 30000;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    background: rgba(8, 6, 12, 0.72);
-    backdrop-filter: blur(3px);
+    max-width: none;
+    max-height: none;
+    background: transparent;
+    color: inherit;
+    overflow: hidden;
 }
 
-.ls-panel.is-open {
+dialog.ls-panel[open] {
     display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+dialog.ls-panel::backdrop {
+    background: rgba(8, 6, 12, 0.72);
+}
+
+dialog.ls-panel[open]::backdrop {
+    animation: ls-backdrop-in 200ms ease-out both;
+}
+
+dialog.ls-panel.is-closing {
+    pointer-events: none;
+}
+
+dialog.ls-panel.is-closing::backdrop {
+    animation: ls-backdrop-out 170ms ease-in both;
 }
 
 .ls-panel .ls-panel-card {
@@ -461,11 +667,42 @@ body.ls-panel-open {
     overflow: hidden;
 }
 
-/* пыль на фоне панели: медленно плывёт вверх */
-.ls-panel .ls-panel-card::before {
+dialog.ls-panel[open] .ls-panel-card {
+    animation: ls-card-in 280ms var(--ls-ease-spring) both;
+}
+
+dialog.ls-panel.is-closing .ls-panel-card {
+    animation: ls-card-out 170ms ease-in both;
+}
+
+/* свечение краёв карточки при открытии и во время операции */
+.ls-panel .ls-panel-card::after {
     content: '';
     position: absolute;
     inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 3;
+    box-shadow: inset 0 0 26px rgba(180, 170, 255, 0.24), 0 0 28px rgba(180, 170, 255, 0.28);
+    opacity: 0;
+}
+
+dialog.ls-panel[open] .ls-panel-card::after {
+    animation: ls-edge-glow 900ms ease-out 1;
+}
+
+.ls-panel.is-busy .ls-panel-card::after {
+    animation: ls-busy-glow 1.8s ease-in-out infinite;
+}
+
+/* пыль на фоне панели: плитка едет transform'ом, без background-position */
+.ls-panel .ls-panel-card::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -170px;
+    height: calc(100% + 170px);
     pointer-events: none;
     z-index: 0;
     opacity: 0.55;
@@ -482,14 +719,39 @@ body.ls-panel-open {
 }
 
 @keyframes lsPanelDust {
-    from { background-position: 0 0; }
-    to { background-position: 0 -170px; }
+    from { transform: translateY(0); }
+    to { transform: translateY(170px); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .ls-panel .ls-panel-card::before {
-        animation: none;
-    }
+@keyframes ls-backdrop-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes ls-backdrop-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+}
+
+@keyframes ls-card-in {
+    from { opacity: 0; transform: translateY(10px) scale(.94); }
+    to { opacity: 1; transform: none; }
+}
+
+@keyframes ls-card-out {
+    from { opacity: 1; transform: none; }
+    to { opacity: 0; transform: translateY(6px) scale(.96); }
+}
+
+@keyframes ls-edge-glow {
+    0% { opacity: 0; }
+    30% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+@keyframes ls-busy-glow {
+    0%, 100% { opacity: .35; }
+    50% { opacity: .9; }
 }
 
 .ls-panel .ls-panel-head,
@@ -528,15 +790,35 @@ body.ls-panel-open {
     padding: 4px 10px;
     border-radius: 999px;
     border: 1px solid transparent;
+    background: transparent;
+    color: inherit;
+    font: inherit;
     font-size: 12px;
     opacity: 0.65;
     cursor: pointer;
     user-select: none;
+    animation: ls-tab-in 300ms var(--ls-ease-out) both;
+    animation-delay: calc(var(--ls-i, 0) * 26ms);
+    transition: opacity var(--ls-dur-fast) ease, transform var(--ls-dur-base) var(--ls-ease-spring),
+        background-color var(--ls-dur-fast) ease;
 }
+
+.ls-panel .ls-panel-tab:nth-child(1) { --ls-i: 0; }
+.ls-panel .ls-panel-tab:nth-child(2) { --ls-i: 1; }
+.ls-panel .ls-panel-tab:nth-child(3) { --ls-i: 2; }
+.ls-panel .ls-panel-tab:nth-child(4) { --ls-i: 3; }
+.ls-panel .ls-panel-tab:nth-child(5) { --ls-i: 4; }
+.ls-panel .ls-panel-tab:nth-child(6) { --ls-i: 5; }
 
 .ls-panel .ls-panel-tab:hover {
     opacity: 1;
     background: rgba(255, 255, 255, 0.05);
+    transform: translateY(-1px);
+}
+
+.ls-panel .ls-panel-tab:active {
+    transform: scale(.94, .9);
+    transition-duration: 90ms;
 }
 
 .ls-panel .ls-panel-tab.is-active {
@@ -548,6 +830,30 @@ body.ls-panel-open {
 .ls-panel .ls-panel-tab-icon {
     font-size: 13px;
     line-height: 1;
+    display: inline-block;
+}
+
+.ls-panel .ls-panel-tab.is-active .ls-panel-tab-icon {
+    animation: ls-tab-ico-in 260ms var(--ls-ease-spring);
+}
+
+.ls-panel .ls-tab-pane.is-active {
+    animation: ls-pane-in 240ms var(--ls-ease-out) both;
+}
+
+@keyframes ls-tab-in {
+    from { opacity: 0; transform: translateY(5px) scale(.94); }
+    to { opacity: 0.65; transform: none; }
+}
+
+@keyframes ls-tab-ico-in {
+    0% { transform: scale(.8); opacity: .4; filter: blur(1.5px); }
+    100% { transform: scale(1); opacity: 1; filter: blur(0); }
+}
+
+@keyframes ls-pane-in {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: none; }
 }
 
 /* на телефоне вкладки — одна горизонтальная лента, а не столбик */
@@ -594,14 +900,27 @@ body.ls-panel-open {
 
 .ls-panel .ls-panel-close {
     padding: 2px 6px;
+    border: 0;
     border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    line-height: 1.2;
     opacity: 0.6;
     cursor: pointer;
+    transition: opacity var(--ls-dur-fast) ease, transform var(--ls-dur-base) var(--ls-ease-spring),
+        background-color var(--ls-dur-fast) ease;
 }
 
 .ls-panel .ls-panel-close:hover {
     opacity: 1;
     background: rgba(255, 255, 255, 0.08);
+    transform: scale(1.12);
+}
+
+.ls-panel .ls-panel-close:active {
+    transform: scale(.86);
+    transition-duration: 90ms;
 }
 
 .ls-panel .ls-panel-body {
@@ -658,4 +977,28 @@ body.ls-panel-open {
     border-radius: 6px;
     padding: 4px 6px;
     color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lorebook-sync-settings,
+    .lorebook-sync-settings *,
+    .ls-panel,
+    .ls-panel *,
+    dialog.ls-panel::backdrop {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+    .ls-panel .ls-panel-card::before { animation: none !important; }
+    .ls-panel .ls-panel-card::after { animation: none !important; opacity: 0 !important; }
+    .lorebook-sync-settings .menu_button:hover,
+    .lorebook-sync-settings .menu_button:active,
+    .lorebook-sync-settings .ls-lang:hover,
+    .lorebook-sync-settings .ls-lang:active,
+    .ls-panel .ls-panel-tab:hover,
+    .ls-panel .ls-panel-tab:active,
+    .ls-panel .ls-panel-close:hover,
+    .ls-panel .ls-panel-close:active {
+        transform: none !important;
+    }
 }

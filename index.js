@@ -12,7 +12,7 @@ import { initTelegramUi } from './vault/telegram.js';
 import { initPanel } from './panel.js';
 
 const MODULE_NAME = 'lorebook-sync';
-const EXT_VERSION = '0.12.9';
+const EXT_VERSION = '0.13.0';
 
 console.info('Lorebook Sync v' + EXT_VERSION + ' loaded');
 const NOTION_API = 'https://api.notion.com/v1';
@@ -122,6 +122,7 @@ const I18N = {
         vaultCountEmpty: 'пусто',
 
         openPanel: 'Открыть панель',
+        vaultSearchPlaceholder: 'Поиск по дате, объёму или содержимому',
         tabVault: 'Vault',
         tabNotion: 'Notion',
         tabAuto: 'Авто',
@@ -250,6 +251,7 @@ const I18N = {
         vaultCountEmpty: 'empty',
 
         openPanel: 'Open panel',
+        vaultSearchPlaceholder: 'Search by date, size or contents',
         tabVault: 'Vault',
         tabNotion: 'Notion',
         tabAuto: 'Auto',
@@ -326,6 +328,7 @@ const I18N = {
         exportChats: 'включати чати (може бути довго)',
         exportButton: 'Завантажити .md архів',
         dbPlaceholder: 'database id',
+        vaultSearchPlaceholder: 'Пошук за датою, обсягом або вмістом',
     },
     sv: {
         desc: 'Synkronisera SillyTavern-data till Notion-databaser.',
@@ -359,6 +362,7 @@ const I18N = {
         exportChats: 'inkludera chattar (kan ta tid)',
         exportButton: 'Ladda ner .md-arkiv',
         dbPlaceholder: 'database id',
+        vaultSearchPlaceholder: 'Sök efter datum, storlek eller innehåll',
     },
 };
 
@@ -544,38 +548,152 @@ function timestamp() {
     return new Date().toLocaleTimeString();
 }
 
+const LS_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+function prefersReducedMotion() {
+    try { return window.matchMedia(LS_MOTION_QUERY).matches; } catch (err) { return false; }
+}
+
+/** Морфинг текста (fade + blur) для смены подписи/статуса. */
+function lsMorphText(el, text, ms) {
+    if (!el) return;
+    const prev = el.textContent;
+    if (prev === text) return;
+    if (prefersReducedMotion() || typeof el.animate !== 'function') {
+        el.textContent = text;
+        return;
+    }
+    const duration = ms || 170;
+    const token = String((Number(el.dataset.lsMorphToken) || 0) + 1);
+    el.dataset.lsMorphToken = token;
+    const out = el.animate(
+        [{ opacity: 1, filter: 'blur(0)', transform: 'translateY(0)' }, { opacity: 0, filter: 'blur(3px)', transform: 'translateY(-2px)' }],
+        { duration: Math.round(duration * 0.5), easing: 'ease-in', fill: 'forwards' },
+    );
+    out.finished.then(function () {
+        if (el.dataset.lsMorphToken !== token) return;
+        el.textContent = text;
+        const back = el.animate(
+            [{ opacity: 0, filter: 'blur(3px)', transform: 'translateY(2px)' }, { opacity: 1, filter: 'blur(0)', transform: 'translateY(0)' }],
+            { duration: Math.round(duration * 0.7), easing: 'cubic-bezier(.22,1,.36,1)' },
+        );
+        back.finished.then(function () { if (el.dataset.lsMorphToken === token) out.cancel && out.cancel(); }).catch(function () {});
+    }).catch(function () {
+        if (el.dataset.lsMorphToken === token) el.textContent = text;
+    });
+}
+
 function setStatus(text, kind) {
-    const hub = jQuery('#ls_hub_state');
-    if (hub.length) {
-        hub.text(text)
-            .removeClass('ls-ok ls-error ls-info ls-muted')
-            .addClass('ls-' + (kind || 'info'));
+    const hub = document.getElementById('ls_hub_state');
+    if (hub) {
+        hub.classList.remove('ls-ok', 'ls-error', 'ls-info', 'ls-muted');
+        hub.classList.add('ls-' + (kind || 'info'));
+        lsMorphText(hub, String(text));
     }
 
-    const area = jQuery('#ls_log');
-    if (!area.length) {
+    const area = document.getElementById('ls_log');
+    if (!area) {
         console.log('Lorebook Sync:', text);
         return;
     }
-    const line = jQuery('<div>')
-        .addClass('ls-line ls-' + (kind || 'info'))
-        .text('[' + timestamp() + '] ' + text);
-    area.append(line);
-    while (area[0].childElementCount > 300) {
-        area[0].firstElementChild.remove();
+    const line = document.createElement('div');
+    line.className = 'ls-line ls-' + (kind || 'info');
+    line.textContent = '[' + timestamp() + '] ' + text;
+    area.appendChild(line);
+    let extra = area.childElementCount - 300;
+    while (extra-- > 0 && area.firstElementChild) {
+        area.firstElementChild.remove();
     }
-    area.scrollTop(area[0].scrollHeight);
+    // без чтения scrollHeight: браузер сам ограничивает значение максимумом
+    area.scrollTop = 1e9;
 }
 
 function setProgress(text) {
-    jQuery('#ls_progress').text(text || '');
+    const el = document.getElementById('ls_progress');
+    if (el) el.textContent = text || '';
 }
 
+/* ---- кольцо → галочка: состояние кнопок и спиннера панели ---- */
+
+const LS_ACTION_ICON = '<span class="ls-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false">'
+    + '<circle class="ls-ico-track" cx="12" cy="12" r="8.5"/>'
+    + '<circle class="ls-ico-arc" cx="12" cy="12" r="8.5"/>'
+    + '<path class="ls-ico-check" d="M7.5 12.5l3 3 6-6.5"/>'
+    + '<path class="ls-ico-x" d="M8.5 8.5l7 7M15.5 8.5l-7 7"/>'
+    + '</svg></span>';
+
+const BUSY_SELECTOR = '.ls-sync-btn, #ls_test, #ls_sync_all, #ls_create_dbs, #ls_find_dbs, #ls_restore_lorebooks, #ls_restore_characters, #ls_restore_personas, #ls_export_md';
+
+function ensureLsIcon(el) {
+    if (el && !el.querySelector(':scope > .ls-ico')) {
+        el.insertAdjacentHTML('afterbegin', LS_ACTION_ICON);
+    }
+}
+
+function setLsButtonState(el, state, resetMs) {
+    if (!el) return;
+    ensureLsIcon(el);
+    clearTimeout(el._lsResetTimer);
+    el.dataset.lsState = state;
+    el.setAttribute('aria-busy', state === 'busy' ? 'true' : 'false');
+    if (state === 'done' || state === 'error') {
+        el._lsResetTimer = setTimeout(function () {
+            if (el.dataset.lsState === state) el.dataset.lsState = 'idle';
+        }, resetMs || 1200);
+    }
+}
+
+let spinnerTimer = 0;
+function setSpinnerState(state) {
+    const el = document.getElementById('ls_spinner');
+    if (!el) return;
+    clearTimeout(spinnerTimer);
+    el.dataset.state = state;
+    if (state === 'done' || state === 'error') {
+        spinnerTimer = setTimeout(function () {
+            const current = document.getElementById('ls_spinner');
+            if (current && current.dataset.state === state) current.dataset.state = 'idle';
+        }, 1200);
+    }
+}
+
+let busyTrigger = null;
+
+// Клик по кнопке-действию (div.menu_button в ST не получает фокус) — запоминаем,
+// чтобы показать на ней кольцо → галочку.
+document.addEventListener('click', function (event) {
+    const button = event.target && event.target.closest
+        ? event.target.closest(BUSY_SELECTOR)
+        : null;
+    if (button) busyTrigger = button;
+}, true);
+
 function setBusy(busy) {
-    jQuery('.ls-sync-btn, #ls_test, #ls_sync_all, #ls_create_dbs, #ls_find_dbs, #ls_restore_lorebooks, #ls_restore_characters, #ls_restore_personas, #ls_export_md')
-        .toggleClass('disabled', busy)
-        .attr('aria-disabled', busy ? 'true' : 'false');
-    jQuery('#ls_spinner').toggleClass('visible', busy);
+    jQuery(BUSY_SELECTOR).each(function () {
+        const el = this;
+        el.classList.toggle('disabled', busy);
+        el.setAttribute('aria-disabled', busy ? 'true' : 'false');
+        if (!el.querySelector(':scope > .ls-ico')) {
+            ensureLsIcon(el);
+        }
+    });
+    const panel = document.getElementById('ls_panel');
+    if (panel) panel.classList.toggle('is-busy', busy);
+    const settings = document.querySelector('.lorebook-sync-settings');
+    if (settings && settings !== panel) settings.classList.toggle('is-busy', busy);
+
+    if (busy) {
+        if (busyTrigger && busyTrigger.isConnected) {
+            setLsButtonState(busyTrigger, 'busy');
+        }
+        setSpinnerState('busy');
+    } else {
+        if (busyTrigger && busyTrigger.isConnected) {
+            setLsButtonState(busyTrigger, 'done');
+        }
+        busyTrigger = null;
+        const spinner = document.getElementById('ls_spinner');
+        if (spinner && spinner.dataset.state === 'busy') setSpinnerState('done');
+    }
 }
 
 /* ------------------------------------------------------------------ */
@@ -1944,6 +2062,8 @@ const DB_MATCH_KEYS = {
 };
 
 let databaseListCache = null;
+let databaseListCacheAt = 0;
+const DATABASE_CACHE_TTL = 5 * 60 * 1000;
 let panelApi = null;
 
 function normalizeTitle(value) {
@@ -1953,7 +2073,7 @@ function normalizeTitle(value) {
 }
 
 async function listAllDatabases() {
-    if (databaseListCache) {
+    if (databaseListCache && (Date.now() - databaseListCacheAt) < DATABASE_CACHE_TTL) {
         return databaseListCache;
     }
 
@@ -1981,6 +2101,7 @@ async function listAllDatabases() {
     }
 
     databaseListCache = items;
+    databaseListCacheAt = Date.now();
     return items;
 }
 
@@ -2140,9 +2261,15 @@ async function refreshDatabaseOptions(options = {}) {
         return;
     }
 
+    // Тихий вызов при каждом открытии панели не дёргает Notion заново,
+    // пока кэш свежий (кнопка «Обновить список баз» сбрасывает его).
+    if (options.silent && databaseListCache && (Date.now() - databaseListCacheAt) < DATABASE_CACHE_TTL) {
+        return;
+    }
+    if (!options.silent) databaseListCache = null;
+
     setBusy(true);
     try {
-        databaseListCache = null;
         const databases = await listAllDatabases();
         fillDatabaseSelects(databases);
 

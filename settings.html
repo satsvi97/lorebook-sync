@@ -8,19 +8,19 @@
             <small data-ls-i18n="desc">Локальный бэкап и синхронизация данных SillyTavern в Notion.</small>
 
             <div class="ls-hub">
-                <div id="ls_open_panel" class="menu_button ls-hub-open" data-ls-i18n="openPanel">Открыть панель</div>
+                <button type="button" id="ls_open_panel" class="menu_button ls-hub-open" data-ls-i18n="openPanel">Открыть панель</button>
                 <div class="ls-right">
-                    <span id="ls_version" class="ls-version" title="Версия расширения">v0.12.4</span>
+                    <span id="ls_version" class="ls-version" title="Версия расширения">v0.13.0</span>
                     <div class="ls-langs" role="group" aria-label="Language">
-                        <div class="ls-lang" data-ls-lang="ru" title="Русский">RU</div>
-                        <div class="ls-lang" data-ls-lang="en" title="English">EN</div>
-                        <div class="ls-lang" data-ls-lang="uk" title="Українська">UK</div>
-                        <div class="ls-lang" data-ls-lang="sv" title="Svenska">SV</div>
+                        <button type="button" class="ls-lang" data-ls-lang="ru" title="Русский" aria-label="Русский">RU</button>
+                        <button type="button" class="ls-lang" data-ls-lang="en" title="English" aria-label="English">EN</button>
+                        <button type="button" class="ls-lang" data-ls-lang="uk" title="Українська" aria-label="Українська">UK</button>
+                        <button type="button" class="ls-lang" data-ls-lang="sv" title="Svenska" aria-label="Svenska">SV</button>
                     </div>
                 </div>
             </div>
 
-            <div id="ls_hub_state" class="ls-hub-state"></div>
+            <div id="ls_hub_state" class="ls-hub-state" aria-live="polite"></div>
 
             <div id="ls_panel_source" hidden>
 
@@ -67,6 +67,7 @@
                         </label>
 
                         <div class="ls-section-title" data-ls-i18n="vaultHistoryTitle">История бэкапов</div>
+                        <input id="ls_vault_search" type="search" class="text_pole ls-vault-search" data-ls-i18n-placeholder="vaultSearchPlaceholder" placeholder="Поиск по дате, объёму или содержимому" aria-label="Поиск по истории бэкапов">
                         <div id="ls_vault_history" class="ls-vault-history"></div>
                         <div id="ls_vault_report" class="ls-vault-report"></div>
                     </div>

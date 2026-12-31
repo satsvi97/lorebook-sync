@@ -67,8 +67,10 @@ export function initVaultUi(hooks) {
 
     const report = jQuery('#ls_vault_report');
     const historyBox = jQuery('#ls_vault_history');
+    const searchInput = document.getElementById('ls_vault_search');
     let pending = null;
     let scope = Object.assign({}, DEFAULT_SCOPE);
+    let lastSnapshots = null;
 
     function scopeFromUi() {
         scope = {
@@ -161,22 +163,29 @@ export function initVaultUi(hooks) {
         }
     }
 
-    async function renderHistory() {
-        let snapshots = [];
-        try {
-            snapshots = await listSnapshots();
-        } catch (err) {
-            historyBox.html('<small class="ls-vault-hint">' + escapeHtml(t('vaultHistoryBroken') + err.message) + '</small>');
-            return;
-        }
+    function snapshotHaystack(snapshot) {
+        const manifest = snapshot.manifest || {};
+        const files = Array.isArray(manifest.files) ? manifest.files : [];
+        return [
+            formatDate(snapshot.createdAt),
+            countsLine(manifest, t),
+            formatBytes(snapshot.size),
+            ...files.map((file) => [file.name, file.path, file.characterName, file.groupName].filter(Boolean).join(' ')),
+        ].join(' ').toLowerCase();
+    }
 
-        if (!snapshots.length) {
+    function renderHistoryList(snapshots) {
+        const query = String(searchInput?.value || '').trim().toLowerCase();
+        const filtered = query ? snapshots.filter((snapshot) => snapshotHaystack(snapshot).includes(query)) : snapshots;
+        if (!filtered.length) {
             historyBox.html('<small class="ls-vault-hint">' + escapeHtml(t('vaultEmpty')) + '</small>');
             return;
         }
 
-        const rows = snapshots.map((snapshot, index) => {
-            const previous = snapshots[index + 1];
+        const rows = filtered.map((snapshot, index) => {
+            // «предыдущий» для диффа — соседний по полной истории, а не по отфильтрованной
+            const fullIndex = snapshots.indexOf(snapshot);
+            const previous = snapshots[fullIndex + 1];
             const when = formatDate(snapshot.createdAt);
             return '' +
                 '<div class="ls-vault-row" data-id="' + escapeHtml(snapshot.id) + '">' +
@@ -200,6 +209,27 @@ export function initVaultUi(hooks) {
 
         historyBox.html('<div class="ls-vault-rows">' + rows + '</div>');
     }
+
+    async function renderHistory() {
+        let snapshots = [];
+        try {
+            snapshots = await listSnapshots();
+        } catch (err) {
+            historyBox.html('<small class="ls-vault-hint">' + escapeHtml(t('vaultHistoryBroken') + err.message) + '</small>');
+            return;
+        }
+
+        lastSnapshots = snapshots;
+        if (!snapshots.length) {
+            historyBox.html('<small class="ls-vault-hint">' + escapeHtml(t('vaultEmpty')) + '</small>');
+            return;
+        }
+        renderHistoryList(snapshots);
+    }
+
+    searchInput?.addEventListener('input', () => {
+        if (lastSnapshots) renderHistoryList(lastSnapshots);
+    });
 
     function sectionTitle(section) {
         const keys = {
