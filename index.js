@@ -12,7 +12,7 @@ import { initTelegramUi } from './vault/telegram.js';
 import { initPanel } from './panel.js';
 
 const MODULE_NAME = 'lorebook-sync';
-const EXT_VERSION = '0.13.0';
+const EXT_VERSION = '0.13.1';
 
 console.info('Lorebook Sync v' + EXT_VERSION + ' loaded');
 const NOTION_API = 'https://api.notion.com/v1';
@@ -3671,7 +3671,11 @@ jQuery(async function () {
             'third-party/lorebook-sync',
             'settings',
         );
-        jQuery('#extensions_settings2').append(html);
+        const holder = Array.from(document.querySelectorAll('#top-settings-holder'))
+            .find((h) => h.parentElement === document.body);
+        const extBtn = holder && Array.from(holder.children).find((c) => c.id === 'extensions-settings-button');
+        const host = (extBtn && extBtn.querySelector('#extensions_settings2')) || document.getElementById('extensions_settings2');
+        jQuery(host).append(html);
         if (healSettingsFromMirror(getSettings())) {
             persist();
         }
