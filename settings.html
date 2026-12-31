@@ -1,19 +1,19 @@
 <div class="lorebook-sync-settings ls-teaser" data-selena-ext="lorebook-sync">
-    <div class="ls-teaser-head">
+    <div class="ls-teaser-head shub-ext-head">
         <b>✦ LOREBOOK SYNC ✦</b>
-        <span id="ls_version" class="ls-version" title="Версия расширения">v0.13.2</span>
+        <span id="ls_version" class="ls-version shub-ext-ver" title="Версия расширения">v0.13.3</span>
+    </div>
+    <small class="ls-teaser-desc" data-ls-i18n="desc">Локальный бэкап и синхронизация данных SillyTavern в Notion.</small>
+    <button type="button" id="ls_open_panel" class="menu_button ls-hub-open shub-ext-btn" data-ls-i18n="openPanel">⚙ Настройки</button>
+    <div class="ls-teaser-foot">
         <div class="ls-langs" role="group" aria-label="Language">
             <button type="button" class="ls-lang" data-ls-lang="ru" title="Русский" aria-label="Русский">RU</button>
             <button type="button" class="ls-lang" data-ls-lang="en" title="English" aria-label="English">EN</button>
             <button type="button" class="ls-lang" data-ls-lang="uk" title="Українська" aria-label="Українська">UK</button>
             <button type="button" class="ls-lang" data-ls-lang="sv" title="Svenska" aria-label="Svenska">SV</button>
         </div>
+        <div id="ls_hub_state" class="ls-hub-state shub-ext-state" aria-live="polite"></div>
     </div>
-    <small class="ls-teaser-desc" data-ls-i18n="desc">Локальный бэкап и синхронизация данных SillyTavern в Notion.</small>
-    <div class="ls-hub">
-        <button type="button" id="ls_open_panel" class="menu_button ls-hub-open" data-ls-i18n="openPanel">Открыть панель</button>
-    </div>
-    <div id="ls_hub_state" class="ls-hub-state" aria-live="polite"></div>
 
     <div id="ls_panel_source" hidden>
 

@@ -12,7 +12,7 @@ import { initTelegramUi } from './vault/telegram.js';
 import { initPanel } from './panel.js';
 
 const MODULE_NAME = 'lorebook-sync';
-const EXT_VERSION = '0.13.2';
+const EXT_VERSION = '0.13.3';
 
 console.info('Lorebook Sync v' + EXT_VERSION + ' loaded');
 const NOTION_API = 'https://api.notion.com/v1';
@@ -121,7 +121,7 @@ const I18N = {
         vaultCountGroups: 'групп: {n}',
         vaultCountEmpty: 'пусто',
 
-        openPanel: 'Открыть панель',
+        openPanel: '⚙ Настройки',
         vaultSearchPlaceholder: 'Поиск по дате, объёму или содержимому',
         tabVault: 'Vault',
         tabNotion: 'Notion',
@@ -250,7 +250,7 @@ const I18N = {
         vaultCountGroups: 'groups: {n}',
         vaultCountEmpty: 'empty',
 
-        openPanel: 'Open panel',
+        openPanel: '⚙ Settings',
         vaultSearchPlaceholder: 'Search by date, size or contents',
         tabVault: 'Vault',
         tabNotion: 'Notion',
